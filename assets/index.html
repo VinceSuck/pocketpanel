@@ -3,186 +3,252 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0645A8">
-<meta name="description" content="PocketPanel — a private Tailscale-only control center with live stats and file hosting.">
-<title>PocketPanel Control Center</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230645A8'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%231763C5' stroke='%23E8EEF5'/%3E%3Cpath d='M9 22V10h6a4 4 0 0 1 0 8h-3v4z' fill='%23F28A00'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#F28A00">
+<meta name="description" content="PocketPanel — a private Tailscale-only control center for a Redmi phone running Termux. Live system stats, file hosting and a classic 2000s portal look.">
+<title>PocketPanel // Pocket Node Control Center</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F28A00'/%3E%3Crect x='3' y='3' width='26' height='26' fill='%230645A8' stroke='%23001B40'/%3E%3Cpath d='M9 23V9h7a4 4 0 0 1 0 8h-3v6z' fill='%23FFD27A'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
-<div class="page">
-  <header class="site-header">
-    <div class="titlebar">
-      <div class="titlebar-left"><div class="win-icon"></div><div class="titlebar-title">PocketPanel Control Center - Microsoft Internet Explorer</div></div>
-      <div class="win-buttons"><button class="win-btn" aria-hidden="true">_</button><button class="win-btn" aria-hidden="true">□</button><button class="win-btn close" aria-hidden="true">×</button></div>
-    </div>
-    <div class="hero-banner">
-      <div class="hero-copy">
-        <div class="site-kicker">PocketPanel Ecosystem // Private Tailscale Network</div>
-        <h1 class="site-logo">POCKET<span>PANEL</span></h1>
-        <p class="site-tag">Your phone. Your server. Your rules. A classic Windows-era control center for real stats and private file hosting.</p>
-      </div>
-      <div class="hero-art" aria-hidden="true"></div>
-    </div>
-    <nav class="navbar" aria-label="Primary">
-      <button class="nav-btn active" id="tab-dashboard" data-view="dashboard" aria-selected="true">Dashboard</button>
-      <button class="nav-btn" id="tab-files" data-view="files" aria-selected="false">Files</button>
-      <a class="nav-link" href="/api/stats" target="_blank" rel="noopener">Stats API</a>
-      <a class="nav-link" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">Tailscale</a>
-    </nav>
-    <div class="ticker"><span class="ticker-label">NOTICE</span><div class="ticker-text" id="tickerText"><strong>ONLINE:</strong> PocketPanel is serving real Redmi stats over Tailscale. File hosting is available from this node.</div></div>
+<div class="bg">
+<div class="wrap">
+
+  <header class="top">
+    <a class="sitelogo" href="/">POCKET<span class="two">PANEL</span><span class="dot">.NODE</span></a>
+    <h1 class="tag">YOUR PHONE. YOUR SERVER. YOUR RULES.<i>Tailscale-only control center &middot; live Redmi telemetry &middot; private file drop</i></h1>
+    <img class="rider" src="/static/images/gaming/gaming-nes-console.webp" alt="" aria-hidden="true" decoding="async">
+    <img class="shot" src="/static/images/hero/hero-arcade-hall.webp" alt="Retro arcade hall" decoding="async">
   </header>
 
-  <div class="content">
-    <aside class="sidebar stack">
-      <section class="win">
-        <div class="win-title"><div class="cap">System Status</div><div class="win-controls"><span>_</span><span>□</span><span>×</span></div></div>
-        <div class="win-body compact">
-          <ul class="side-list">
-            <li><span class="status-dot on" id="dotPanel"></span><strong>PocketPanel</strong> <span class="badge" id="sigPanel">ONLINE</span></li>
-            <li><span class="status-dot" id="dotFiles"></span><strong>Files</strong> <span class="badge" id="sigFiles">CHECK</span></li>
-            <li><span class="status-dot on"></span><strong>Tailnet</strong> <span class="badge">SECURED</span></li>
-          </ul>
-        </div>
-      </section>
+  <nav class="bar" aria-label="Primary">
+    <a class="on" href="#welcome">Home</a>
+    <a href="#status">Status</a>
+    <a href="#statistics">Statistics</a>
+    <a href="#files">Files</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#node">Node</a>
+    <a class="spacer" href="/api/stats" target="_blank" rel="noopener">Stats API</a>
+    <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">Tailscale</a>
+  </nav>
 
-      <section class="win">
-        <div class="win-title"><div class="cap">Quick Links</div><div class="win-controls"><span>_</span><span>□</span><span>×</span></div></div>
-        <div class="win-body compact">
-          <ul class="side-list">
-            <li><a href="#" onclick="showView('files');return false;">Open File Hosting</a></li>
-            <li><a href="/api/stats" target="_blank" rel="noopener">View Stats API</a></li>
-            <li><a href="/api/health" target="_blank" rel="noopener">View Health API</a></li>
-            <li><a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">Tailscale Admin</a></li>
-            <li><a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub // VinceSuck</a></li>
-          </ul>
-        </div>
-      </section>
+  <div class="tick" aria-hidden="true">
+    <div class="tick-track">
+      <span id="tickerText">&#9733; POCKETPANEL ONLINE &#9733; Loading live Redmi telemetry over Tailscale &#9733;</span>
+      <span id="tickerCopy">&#9733; POCKETPANEL ONLINE &#9733; Loading live Redmi telemetry over Tailscale &#9733;</span>
+    </div>
+  </div>
 
-      <section class="win">
-        <div class="win-title"><div class="cap">Find Me Online</div><div class="win-controls"><span>_</span><span>□</span><span>×</span></div></div>
-        <div class="win-body compact">
-          <ul class="side-list">
-            <li><a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub // VinceSuck</a></li>
-            <li><a href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">TikTok // @ihardly_knower</a></li>
-          </ul>
-        </div>
-      </section>
+  <div class="cols">
+    <aside class="side">
+      <a class="dl" href="#files">OPEN FILE HOSTING<small>Upload &middot; download &middot; delete &middot; 512 MB limit</small></a>
 
-      <section class="win">
-        <div class="win-title"><div class="cap">Node Info</div><div class="win-controls"><span>_</span><span>□</span><span>×</span></div></div>
-        <div class="win-body compact small">
-          <div><strong>Device:</strong> <span id="heroDevice">Redmi</span></div>
-          <div><strong>Uptime:</strong> <span id="heroUptime">--</span></div>
-          <div><strong>Network:</strong> <span id="heroIp">--</span></div>
-          <div><strong>Access:</strong> Tailscale only</div>
-          <div style="margin-top:8px;border:1px solid var(--border-light);"><img src="/static/images/technology/tech-circuit-macro.webp" alt="Circuit board" loading="lazy" decoding="async" style="display:block;width:100%;height:96px;object-fit:cover"></div>
+      <div class="box">
+        <h4>POCKETPANEL</h4>
+        <div class="bd">
+          <a href="#welcome">About this node</a>
+          <a href="#status">Live system status</a>
+          <a href="#files">File hosting</a>
+          <a href="#activity">Activity log</a>
+          <a href="https://github.com/VinceSuck/pocketpanel" target="_blank" rel="noopener noreferrer">Source code</a>
         </div>
-      </section>
+      </div>
 
-      <section class="win">
-        <div class="win-title"><div class="cap">Operator Notes</div><div class="win-controls"><span>_</span><span>□</span><span>×</span></div></div>
-        <div class="win-body compact small">
-          <ul class="side-list">
-            <li><strong>Refresh:</strong> Dashboard polls every 10s while visible.</li>
-            <li><strong>Storage:</strong> Files live in <code>~/server/files</code>.</li>
-            <li><strong>Style:</strong> Classic Windows-era web UI.</li>
-          </ul>
+      <div class="box">
+        <h4>TELEMETRY</h4>
+        <div class="bd">
+          <a href="/api/stats" target="_blank" rel="noopener">Stats API</a>
+          <a href="/api/health" target="_blank" rel="noopener">Health API</a>
+          <a href="/api/files" target="_blank" rel="noopener">Files API</a>
+          <a href="#node">Node details</a>
+          <a href="#gallery">Screenshot gallery</a>
         </div>
-      </section>
+      </div>
+
+      <div class="box rod">
+        <h4>THIS NODE</h4>
+        <img src="/static/images/technology/tech-server-rack.webp" alt="Technician at a server rack" decoding="async">
+        <b id="rodName">Xiaomi Redmi Note 10 5G</b>
+        <small>Android 14 &middot; Termux &middot; ARM64</small>
+      </div>
+
+      <div class="box">
+        <h4>CONNECTION</h4>
+        <div class="bd">
+          <div class="row"><span><span class="dot on" id="dotPanel"></span>Panel</span><b id="sigPanel">ONLINE</b></div>
+          <div class="row"><span><span class="dot" id="dotFiles"></span>Files</span><b id="sigFiles">CHECK</b></div>
+          <div class="row"><span>Access</span><b>TAILNET</b></div>
+          <div class="row"><span>Stored</span><b id="filesCount">--</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h4>COMMUNITY</h4>
+        <div class="bd">
+          <a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub // VinceSuck</a>
+          <a href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">TikTok // @ihardly_knower</a>
+          <a href="https://tailscale.com/" target="_blank" rel="noopener">Tailscale</a>
+        </div>
+      </div>
     </aside>
 
     <main class="main">
-      <section class="view" id="view-dashboard">
-        <div class="stack">
-          <section>
-            <div class="section-head">Server Statistics</div>
-            <div class="win"><div class="win-body white">
-              <div class="stats-grid">
-                <div class="stat-box"><div class="stat-label">Processor Load</div><div class="stat-value" id="cpu">--</div><div class="bar"><div class="fill" id="cpuBar"></div></div><div class="stat-sub" id="cpuSub">Live from the kernel</div></div>
-                <div class="stat-box"><div class="stat-label">Memory</div><div class="stat-value" id="ram">--</div><div class="bar"><div class="fill" id="ramBar"></div></div><div class="stat-sub" id="ramDetail"></div></div>
-                <div class="stat-box"><div class="stat-label">Storage</div><div class="stat-value" id="disk">--</div><div class="bar"><div class="fill" id="diskBar"></div></div><div class="stat-sub" id="diskDetail"></div></div>
-                <div class="stat-box"><div class="stat-label">Uptime</div><div class="stat-value" id="uptime">--</div><div class="stat-sub">Since Android boot</div></div>
-                <div class="stat-box"><div class="stat-label">Device</div><div class="stat-value" id="device">Redmi</div><div class="stat-sub" id="android"></div></div>
-                <div class="stat-box"><div class="stat-label">Network</div><div class="stat-value" id="ip">--</div><div class="stat-sub">Tailscale address</div></div>
-              </div>
-            </div></div>
-          </section>
+      <h2 id="welcome"><span class="ico">&#10005;</span>Welcome to PocketPanel</h2>
+      <p><b>PocketPanel</b> is a private, Tailscale-only control center for a Xiaomi Redmi Note 10 5G running Termux on Android 14. It serves real system telemetry and a small file drop from the phone itself &mdash; no cloud, no Docker, no database.</p>
+      <div class="note">
+        <b>Build 2.0.0 &middot; Rust/axum.</b> One static ARM64 binary, embedded assets, loopback and tailnet source checks. Pastebin, Glance and Immich are not part of this node.
+      </div>
 
-          <section>
-            <div class="section-head">Featured Services</div>
-            <div class="win"><div class="win-body white">
-              <div class="service-grid">
-                <div class="service">
-                  <img src="/static/images/technology/tech-circuit-macro.webp" alt="Circuit board" loading="lazy" decoding="async">
-                  <div><h4>File Hosting</h4><p>Private Tailscale upload/download area for files stored directly on the Redmi.</p><a class="btn" href="#" onclick="showView('files');return false;">Open</a></div>
-                </div>
-                <div class="service">
-                  <img src="/static/images/hero/hero-urban-skate.webp" alt="Retro culture" loading="lazy" decoding="async">
-                  <div><h4>Stats API</h4><p>Machine-readable system information for scripts and monitors.</p><a class="btn alt" href="/api/stats" target="_blank" rel="noopener">View API</a></div>
-                </div>
-                <div class="service">
-                  <img src="/static/images/technology/tech-retro-computer.webp" alt="Retro computer" loading="lazy" decoding="async">
-                  <div><h4>GitHub</h4><p>Source, releases and experiments from VinceSuck.</p><a class="btn" href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">Open</a></div>
-                </div>
-                <div class="service">
-                  <img src="/static/images/gaming/gaming-retro-controller.webp" alt="Retro controller" loading="lazy" decoding="async">
-                  <div><h4>TikTok</h4><p>Short clips and behind-the-scenes posts from @ihardly_knower.</p><a class="btn" href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">Open</a></div>
-                </div>
+      <h2 id="status"><span class="ico circle">&#9675;</span>Now on this node</h2>
+      <div class="feat">
+        <div class="w98 np">
+          <div class="window">
+            <div class="title-bar">
+              <div class="title-bar-text" id="npTitle">pocketpanel@termux</div>
+              <div class="title-bar-controls">
+                <button aria-label="Minimize" tabindex="-1">_</button>
+                <button aria-label="Maximize" tabindex="-1">&#9633;</button>
+                <button aria-label="Close" tabindex="-1">&#215;</button>
               </div>
-            </div></div>
-          </section>
-
-          <section>
-            <div class="section-head">Ecosystem Gallery</div>
-            <div class="win"><div class="win-body white">
-              <div class="feature-grid">
-                <div class="feature"><img src="/static/images/gaming/gaming-arcade-claw.webp" alt="Arcade" loading="lazy" decoding="async"><div class="cap"><strong>Gaming Zone</strong><span class="small muted">Arcade energy and old-school gaming nostalgia.</span></div></div>
-                <div class="feature"><img src="/static/images/hero/hero-arcade-neon.webp" alt="Arcade neon" loading="lazy" decoding="async"><div class="cap"><strong>Retro Portal</strong><span class="small muted">Old-school web style, modern self-hosted services.</span></div></div>
-                <div class="feature"><img src="/static/images/technology/tech-retro-computer.webp" alt="Retro PC" loading="lazy" decoding="async"><div class="cap"><strong>Tech Bench</strong><span class="small muted">Linux, open source, and self-hosting signals.</span></div></div>
-              </div>
-            </div></div>
-          </section>
+            </div>
+            <div class="np-body"><img src="/static/images/hero/hero-lan-party.webp" alt="A LAN party in France in 2003" decoding="async"></div>
+          </div>
         </div>
-      </section>
-
-      <section class="view" id="view-files" hidden>
-        <div class="stack">
-          <section>
-            <div class="section-head">File Upload</div>
-            <div class="win"><div class="win-body white">
-              <p class="small muted" style="margin-top:0">Upload and download files from any device on your Tailscale network. Files are stored locally on the Redmi under <code>~/server/files</code>.</p>
-              <form id="fileUploadForm" class="file-form" enctype="multipart/form-data">
-                <input id="fileInput" type="file" name="file" required>
-                <button class="btn" type="submit">Upload File</button>
-                <button class="btn alt" type="button" id="filesRefresh">Refresh</button>
-              </form>
-              <div id="fileStatus" class="small muted" style="margin-top:8px">Max upload size: 512 MB (configurable via POCKETPANEL_FILES_MAX_BYTES).</div>
-            </div></div>
-          </section>
-          <section>
-            <div class="section-head">Available Files</div>
-            <div class="win"><div class="win-body white">
-              <div class="table-wrap">
-                <table class="data">
-                  <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
-                  <tbody id="filesBody"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
-                </table>
-              </div>
-            </div></div>
-          </section>
+        <div class="ftxt">
+          <b class="big">PocketPanel is live on the tailnet.</b>
+          <p class="small muted" style="margin:2px 0 6px">Values below refresh every 10 seconds while this tab is visible.</p>
+          <div class="kv">
+            <span>Device</span><span id="fDevice">--</span>
+            <span>Uptime</span><span id="fUptime">--</span>
+            <span>Load 1m</span><span id="fLoad">--</span>
+            <span>Memory</span><span id="fMem">--</span>
+            <span>Tailscale</span><span id="fIp">--</span>
+            <span>Version</span><span id="fVersion">2.0.0</span>
+          </div>
+          <a class="go" href="#files">OPEN FILE HOSTING</a> &nbsp;
+          <a href="/api/stats" target="_blank" rel="noopener">raw stats &raquo;</a>
         </div>
-      </section>
+      </div>
+
+      <h2 id="statistics"><span class="ico tri">&#9651;</span>Server statistics</h2>
+      <div class="statgrid">
+        <div class="statbox">
+          <div class="lbl">Processor load</div>
+          <div class="val" id="cpu">--</div>
+          <div class="meter"><div class="fill" id="cpuBar"></div></div>
+          <div class="sub" id="cpuSub">Kernel load average</div>
+        </div>
+        <div class="statbox">
+          <div class="lbl">Memory</div>
+          <div class="val" id="ram">--</div>
+          <div class="meter"><div class="fill" id="ramBar"></div></div>
+          <div class="sub" id="ramDetail">--</div>
+        </div>
+        <div class="statbox">
+          <div class="lbl">Storage</div>
+          <div class="val" id="disk">--</div>
+          <div class="meter"><div class="fill" id="diskBar"></div></div>
+          <div class="sub" id="diskDetail">--</div>
+        </div>
+        <div class="statbox">
+          <div class="lbl">Swap</div>
+          <div class="val" id="swap">--</div>
+          <div class="meter"><div class="fill" id="swapBar"></div></div>
+          <div class="sub" id="swapDetail">--</div>
+        </div>
+        <div class="statbox">
+          <div class="lbl">Uptime</div>
+          <div class="val" id="uptime">--</div>
+          <div class="sub" id="uptimeSub">Since Android boot</div>
+        </div>
+        <div class="statbox">
+          <div class="lbl">Temperature</div>
+          <div class="val" id="temp">--</div>
+          <div class="sub" id="tempSub">Thermal zone reading</div>
+        </div>
+      </div>
+      <p class="cap">Android 14 blocks <code>/proc/stat</code>, so a live CPU percentage cannot be read. The panel shows kernel load average instead of inventing a number.</p>
+
+      <h2 id="files"><span class="ico square">&#9633;</span>File hosting</h2>
+      <p class="small">Upload and download files from any device on the tailnet. Files live on the Redmi under <code>~/server/files</code>; duplicate names get a numeric suffix.</p>
+      <form id="fileUploadForm" class="file-form" enctype="multipart/form-data">
+        <input id="fileInput" type="file" name="file" aria-label="Choose a file to upload" required>
+        <button class="btn" type="submit">Upload File</button>
+        <button class="btn alt" type="button" id="filesRefresh">Refresh</button>
+      </form>
+      <div id="fileStatus" class="status-line">Max upload size: 512 MB.</div>
+
+      <div class="tbl-wrap" style="margin-top:8px">
+        <table class="t">
+          <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+          <tbody id="filesBody"><tr><td colspan="4" class="muted">Loading&hellip;</td></tr></tbody>
+        </table>
+      </div>
+      <p class="cap" id="filesMeta">Files are stored locally on this node.</p>
+
+      <h2 id="activity"><span class="ico">&#10005;</span>Activity log</h2>
+      <ul class="log" id="activityLog"><li><span class="d">[--]</span><a href="#files">Waiting for the first refresh&hellip;</a></li></ul>
+      <p class="cap">Built from the modification times of files actually present in <code>~/server/files</code>. Nothing here is simulated.</p>
+
+      <h2 id="gallery"><span class="ico circle">&#9675;</span>Retro gallery</h2>
+      <div class="tracks">
+        <figure><img src="/static/images/hero/hero-arcade-neon.webp" alt="Neon arcade joysticks" loading="lazy" decoding="async"><figcaption>Arcade neon</figcaption></figure>
+        <figure><img src="/static/images/hero/hero-arcade-hall.webp" alt="Arcade hall" loading="lazy" decoding="async"><figcaption>Game center</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-arcade-museum.webp" alt="Classic arcade museum" loading="lazy" decoding="async"><figcaption>Arcade museum</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-arcade-claw.webp" alt="Claw machines" loading="lazy" decoding="async"><figcaption>Claw machines</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-retro-controller.webp" alt="Retro controller" loading="lazy" decoding="async"><figcaption>Retro pad</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-commodore-64.webp" alt="Commodore 64" loading="lazy" decoding="async"><figcaption>Commodore 64</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-nes-console.webp" alt="NES console" loading="lazy" decoding="async"><figcaption>NES console</figcaption></figure>
+        <figure><img src="/static/images/hero/hero-lan-party.webp" alt="LAN party in 2003" loading="lazy" decoding="async"><figcaption>LAN party 2003</figcaption></figure>
+        <figure><img src="/static/images/technology/tech-retro-computer.webp" alt="Retro computer museum" loading="lazy" decoding="async"><figcaption>Retro PCs</figcaption></figure>
+        <figure><img src="/static/images/technology/tech-mechanical-keyboard.webp" alt="Mechanical keyboard" loading="lazy" decoding="async"><figcaption>Mechanical keys</figcaption></figure>
+        <figure><img src="/static/images/hero/hero-urban-skate.webp" alt="Urban skateboarding" loading="lazy" decoding="async"><figcaption>Street session</figcaption></figure>
+        <figure><img src="/static/images/technology/tech-circuit-macro.webp" alt="Macro circuit board" loading="lazy" decoding="async"><figcaption>Circuit macro</figcaption></figure>
+        <figure><img src="/static/images/technology/tech-atari-computer.webp" alt="Atari 800 XL home computer" loading="lazy" decoding="async"><figcaption>Atari 800 XL</figcaption></figure>
+        <figure><img src="/static/images/gaming/gaming-controller-modern.webp" alt="Retro-style modern controller" loading="lazy" decoding="async"><figcaption>Controller</figcaption></figure>
+        <figure><img src="/static/images/hero/hero-lan-party-2004.webp" alt="DreamHack LAN party in 2004" loading="lazy" decoding="async"><figcaption>DreamHack 2004</figcaption></figure>
+        <figure><img src="/static/images/technology/tech-server-cables.webp" alt="Server rack cabling" loading="lazy" decoding="async"><figcaption>Rack cabling</figcaption></figure>
+      </div>
+
+      <h2 id="node"><span class="ico tri">&#9651;</span>Node details</h2>
+      <div class="tbl-wrap">
+        <table class="t">
+          <tbody>
+            <tr><th>Hostname</th><td id="nHost">--</td><th>Tailscale IP</th><td id="nIp">--</td></tr>
+            <tr><th>Device</th><td id="nDevice">--</td><th>Android</th><td id="nAndroid">--</td></tr>
+            <tr><th>CPU cores</th><td id="nCores">--</td><th>CPU frequency</th><td id="nFreq">--</td></tr>
+            <tr><th>CPU usage</th><td id="nCpu">--</td><th>Temperature</th><td id="nTemp">--</td></tr>
+            <tr><th>Uptime</th><td id="nUptime">--</td><th>Last refresh</th><td id="nUpdated">--</td></tr>
+            <tr><th>Service</th><td>PocketPanel 2.0.0</td><th>Stack</th><td>Rust &middot; axum &middot; tokio</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cap">Served from the phone. Access is limited to loopback and the Tailscale network in application code.</p>
     </main>
   </div>
 
-  <footer class="footer">
-    <span id="footerStatus">ONLINE // Refreshes every 10 seconds</span>
-    <span>PocketPanel ecosystem: Dashboard + Files</span>
-    <span class="footer-links"><a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">TikTok</a></span>
-  </footer>
-</div>
+  <div class="btns" aria-label="Site badges">
+    <span class="b88 k-rust">POWERED BY<br><b>RUST</b><small>axum + tokio</small></span>
+    <a class="b88 k-navy" href="https://tailscale.com/" target="_blank" rel="noopener">TAILSCALE<br><b>ONLY</b><small>100.64.0.0/10</small></a>
+    <span class="b88 k-green">ANDROID 14<br>TERMUX<small>aarch64</small></span>
+    <span class="b88 k-blue">NO DOCKER<br><b>NO CLOUD</b><small>just one binary</small></span>
+    <span class="b88 k-stripe"><span>BEST VIEWED<br>1024 &times; 768</span></span>
+    <span class="b88 k-win">POCKET<span>PANEL</span><b>.NODE</b><small>est. 2026</small></span>
+    <span class="b88 k-grey">REAL DATA<br><b>NO MOCK</b><small>live /proc</small></span>
+    <span class="b88 k-navy">HTML 4.01<br><b>APPROVED</b><small>mostly</small></span>
+  </div>
 
+  <footer class="foot">
+    <b>PocketPanel Control Center</b> &middot; a private retro web portal for one very small server.<br>
+    <span id="footStatus">ONLINE // refreshing every 10 seconds</span> &middot;
+    Node uptime <span class="ctr" id="footerCounter">000000</span><br>
+    <a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub</a> &middot;
+    <a href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">TikTok</a> &middot;
+    <a href="/api/health" target="_blank" rel="noopener">Health</a><br>
+    Hand-built with Rust, HTML and too much orange. &copy; 2026 VinceSuck.
+  </footer>
+
+</div>
+</div>
 <script src="/assets/app.js" defer></script>
 </body>
 </html>

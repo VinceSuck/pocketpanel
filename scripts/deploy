@@ -97,6 +97,7 @@ fi
 BASE_URL="$BASE_URL" python3 - <<'PY'
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 import uuid
@@ -105,17 +106,25 @@ base = os.environ["BASE_URL"]
 
 home = urllib.request.urlopen(base + "/", timeout=8).read().decode()
 for text in (
-    "PocketPanel Control Center",
-    "Server Statistics",
-    "Featured Services",
-    "File Hosting",
-    "Files",
+    "PocketPanel // Pocket Node Control Center",
+    "Now on this node",
+    "Server statistics",
+    "File hosting",
+    "Activity log",
+    "Retro gallery",
+    "Node details",
     'name="viewport"',
     "https://github.com/VinceSuck",
     "https://www.tiktok.com/@ihardly_knower",
 ):
     assert text in home, f"missing UI element: {text}"
-assert "Immich" not in home, "Immich UI is still present"
+assert "/api/immich" not in home, "Immich route still referenced"
+
+images = sorted(set(re.findall(r'src="(/static/images/[^"]+)"', home)))
+assert len(images) >= 15, f"only {len(images)} images referenced"
+for path in images:
+    asset = urllib.request.urlopen(base + path, timeout=8)
+    assert asset.headers.get_content_type() == "image/webp", (path, asset.headers)
 
 stats = json.load(urllib.request.urlopen(base + "/api/stats", timeout=8))
 for key in ("cpu_cores", "load1", "mem_total", "disk_total", "uptime_secs", "device"):
