@@ -5,6 +5,10 @@ HOST="${POCKET_SSH_HOST:-pocket}"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# rustup installs outside the default PATH on many systems.
+[ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
+export PATH
+
 TARGET="aarch64-unknown-linux-musl"
 BIN="target/$TARGET/release/pocketpanel"
 
@@ -48,12 +52,12 @@ echo "Backup created: $BACKUP_DIR"
 # everything first and swap the binary in atomically.
 ssh -T "$HOST" bash -s <<'REMOTE'
 set +e
-pkill -x pocketpanel 2>/dev/null
+pkill -f '[p]ocketpanel$' 2>/dev/null
 pkill -f '[d]ashboard.py' 2>/dev/null
 pkill -f '[m]icrobin/microbin' 2>/dev/null
 pkill -f '[g]lance/glance' 2>/dev/null
 sleep 1
-pkill -9 -x pocketpanel 2>/dev/null
+pkill -9 -f '[p]ocketpanel$' 2>/dev/null
 pkill -9 -f '[d]ashboard.py' 2>/dev/null
 # Retire the old service wrappers so they cannot be restarted by accident.
 rm -f "$HOME"/bin/microbin-* "$HOME"/bin/glance-*
@@ -72,11 +76,11 @@ chmod +x "$HOME/bin/startserver" "$HOME/bin/serverstop"
 chmod +x "$HOME/server/pocketpanel.new"
 mv -f "$HOME/server/pocketpanel.new" "$HOME/server/pocketpanel"
 cd "$HOME/server"
-pkill -x pocketpanel 2>/dev/null || true
+pkill -f '[p]ocketpanel$' 2>/dev/null || true
 sleep 1
-nohup ./pocketpanel >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+nohup "$HOME/server/pocketpanel" >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
 sleep 1
-pgrep -x pocketpanel >/dev/null || {
+pgrep -f '[p]ocketpanel$' >/dev/null || {
     echo "PocketPanel failed to start. Recent log:" >&2
     tail -n 30 "$HOME/server/pocketpanel.log" >&2
     exit 1
@@ -141,7 +145,7 @@ PY
 ssh -T "$HOST" bash -s <<'REMOTE'
 set -e
 pgrep -x sshd >/dev/null || { echo "sshd is not running" >&2; exit 1; }
-pgrep -x pocketpanel >/dev/null || { echo "pocketpanel is not running" >&2; exit 1; }
+pgrep -f '[p]ocketpanel$' >/dev/null || { echo "pocketpanel is not running" >&2; exit 1; }
 echo "Remote checks ok"
 free -m | awk 'NR == 2 { printf "Phone memory: %s MiB used of %s MiB\n", $3, $2 }'
 REMOTE

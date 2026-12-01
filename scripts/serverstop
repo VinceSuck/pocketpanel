@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 
 echo "Stopping PocketPanel..."
-pkill -x pocketpanel 2>/dev/null || true
+pkill -f '[p]ocketpanel$' 2>/dev/null || true
 
 echo "PocketPanel stopped."
 echo "SSH and wake lock left running."

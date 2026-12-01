@@ -5,13 +5,13 @@ pgrep -x sshd >/dev/null || sshd
 
 pkill -f '[p]ython -m http.server 8080' 2>/dev/null || true
 
-if ! pgrep -x pocketpanel >/dev/null; then
+if ! pgrep -f '[p]ocketpanel$' >/dev/null; then
     cd "$HOME/server" || exit 1
-    nohup ./pocketpanel >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+    nohup "$HOME/server/pocketpanel" >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
     sleep 1
 fi
 
-if pgrep -x pocketpanel >/dev/null; then
+if pgrep -f '[p]ocketpanel$' >/dev/null; then
     echo "PocketPanel is online!"
     if [ -n "${POCKETPANEL_PUBLIC_HOST:-}" ]; then
         echo "http://${POCKETPANEL_PUBLIC_HOST}:8080"
