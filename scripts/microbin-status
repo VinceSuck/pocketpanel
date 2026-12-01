@@ -1,0 +1,29 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+
+DIR="$HOME/server/microbin"
+BIN="$DIR/microbin"
+ENV_FILE="$DIR/microbin.env"
+
+PORT=8081
+if [ -f "$ENV_FILE" ]; then
+    set -a
+    . "$ENV_FILE"
+    set +a
+    PORT="${MICROBIN_PORT:-8081}"
+fi
+
+if pgrep -fx "$BIN" >/dev/null 2>&1; then
+    PID=$(pgrep -fx "$BIN" | head -n 1)
+    echo "MicroBin is running (PID $PID) on 127.0.0.1:$PORT."
+else
+    echo "MicroBin is stopped."
+    exit 1
+fi
+
+if curl -fsS -m 4 -o /dev/null "http://127.0.0.1:$PORT/"; then
+    echo "HTTP check: OK"
+else
+    echo "HTTP check: FAILED" >&2
+    exit 1
+fi

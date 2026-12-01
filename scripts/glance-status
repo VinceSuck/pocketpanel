@@ -1,0 +1,27 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+
+DIR="$HOME/server/glance"
+BIN="$DIR/glance"
+CONFIG="$DIR/glance.yml"
+LOG="$DIR/glance.log"
+PATTERN="$BIN --config $CONFIG"
+PORT=8082
+
+if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+    PID="$(pgrep -f "$PATTERN" | head -n 1)"
+    echo "Glance is running (PID $PID) on 127.0.0.1:$PORT."
+else
+    echo "Glance is stopped."
+    exit 1
+fi
+
+if curl -fsS -m 4 -o /dev/null "http://127.0.0.1:$PORT/"; then
+    echo "HTTP check: OK"
+else
+    echo "HTTP check: FAILED" >&2
+    exit 1
+fi
+
+echo "Config: $CONFIG"
+echo "Log: $LOG"

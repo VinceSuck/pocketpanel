@@ -1,0 +1,29 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+
+BIN="$HOME/server/microbin/microbin"
+
+if ! pgrep -fx "$BIN" >/dev/null 2>&1; then
+    echo "MicroBin is not running."
+    exit 0
+fi
+
+pkill -TERM -fx "$BIN" 2>/dev/null || true
+
+i=0
+while [ "$i" -lt 10 ] && pgrep -fx "$BIN" >/dev/null 2>&1; do
+    sleep 1
+    i=$((i + 1))
+done
+
+if pgrep -fx "$BIN" >/dev/null 2>&1; then
+    pkill -KILL -fx "$BIN" 2>/dev/null || true
+    sleep 1
+fi
+
+if pgrep -fx "$BIN" >/dev/null 2>&1; then
+    echo "Could not stop MicroBin." >&2
+    exit 1
+fi
+
+echo "MicroBin stopped."

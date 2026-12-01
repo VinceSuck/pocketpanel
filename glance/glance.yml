@@ -1,0 +1,253 @@
+# Glance configuration for PocketPanel ecosystem.
+# Classic Windows-era information portal, served behind PocketPanel at /glance/.
+
+server:
+  host: ${GLANCE_HOST}
+  port: ${GLANCE_PORT}
+  base-url: /glance
+  proxied: true
+  assets-path: ${GLANCE_ASSETS_PATH}
+
+branding:
+  hide-footer: false
+  custom-footer: |
+    <p>POCKETPANEL // GLANCE PORTAL · <a href="/">Dashboard</a> · <a href="/pastebin/">Pastebin</a> · <a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://www.tiktok.com/@ihardly_knower" target="_blank" rel="noopener noreferrer">TikTok</a></p>
+  app-name: "PocketPanel Glance"
+
+theme:
+  background-color: 210 33 93
+  primary-color: 213 93 34
+  positive-color: 139 69 24
+  negative-color: 0 67 51
+  contrast-multiplier: 1.1
+  text-saturation-multiplier: 1.0
+  custom-css-file: /assets/pocketpanel.css
+  disable-picker: true
+
+pages:
+  - name: Home
+    slug: home
+    width: wide
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Welcome
+            cache: 1h
+            url: http://127.0.0.1:8080/api/stats
+            template: |
+              <div style="padding:0;font-family:Tahoma,Verdana,Arial,sans-serif">
+                <div style="border:1px solid #4A78B8;margin-bottom:8px;background:#fff">
+                  <img src="/static/images/hero/hero-urban-skate.webp" alt="Retro gaming culture" loading="lazy" decoding="async" style="display:block;width:100%;height:120px;object-fit:cover">
+                  <div style="padding:4px 6px;background:linear-gradient(180deg,#FFB347,#D96B00);color:#fff;font:700 11px/1.2 Tahoma,sans-serif;text-transform:uppercase">Featured // PocketPanel Node</div>
+                </div>
+                <div style="font:700 18px/1.1 Georgia,'Times New Roman',serif;color:#0645A8;margin-bottom:6px">Retro Info Portal</div>
+                <p style="margin:0 0 8px;font-size:12px;line-height:1.45;color:#10243D">Private feeds, system links, and self-hosted services on your Redmi, reachable only through Tailscale.</p>
+                <div style="font-size:11px;color:#35506F;padding:4px 0;border-top:1px dotted #B9CEE3"><strong>Device:</strong> {{ .JSON.String "device" }} · {{ .JSON.String "android" }}</div>
+                <div style="font-size:11px;color:#35506F;padding-top:2px"><strong>Uptime:</strong> {{ .JSON.String "uptime" }}</div>
+              </div>
+
+          - type: html
+            title: Network Art
+            source: |
+              <div style="border:1px solid #4A78B8;background:#fff">
+                <img src="/static/images/technology/tech-retro-computer.webp" alt="Retro computer" loading="lazy" decoding="async" style="display:block;width:100%;height:140px;object-fit:cover;border-bottom:1px solid #B9CEE3">
+                <div style="padding:6px 8px;font:11px/1.4 Tahoma,Verdana,Arial,sans-serif;color:#35506F"><strong style="color:#0645A8">LOCAL NODE:</strong> Private Tailscale feed</div>
+              </div>
+
+          - type: clock
+            title: Local Time
+            hour-format: 24h
+            timezones:
+              - timezone: UTC
+                label: UTC
+
+          - type: monitor
+            title: Services
+            cache: 1m
+            sites:
+              - title: PocketPanel
+                url: http://127.0.0.1:8080/api/stats
+                icon: di:raspberry-pi
+              - title: Pastebin
+                url: http://127.0.0.1:8080/api/pastebin/status
+                icon: di:pastebin
+              - title: Glance
+                url: http://127.0.0.1:8080/api/glance/status
+                icon: di:glance
+
+          - type: bookmarks
+            title: Personal / Links
+            groups:
+              - title: PocketPanel
+                color: 24 100 50
+                links:
+                  - title: Dashboard
+                    url: /
+                    icon: di:homepage
+                  - title: Pastebin
+                    url: /pastebin/
+                    icon: di:pastebin
+                  - title: Glance
+                    url: /glance/
+                    icon: di:glance
+              - title: Self-hosted
+                color: 187 72 59
+                links:
+                  - title: Stats API
+                    url: /api/stats
+                  - title: Tailscale Admin
+                    url: https://login.tailscale.com/admin/machines
+                  - title: GitHub
+                    url: https://github.com/VinceSuck
+                  - title: TikTok
+                    url: https://www.tiktok.com/@ihardly_knower
+
+      - size: full
+        widgets:
+          - type: group
+            title: Gaming Zone
+            widgets:
+              - type: html
+                title: Arcade Feature
+                source: |
+                  <div style="border:1px solid #4A78B8;background:#fff;margin-bottom:4px">
+                    <img src="/static/images/gaming/gaming-arcade-claw.webp" alt="Arcade gaming" loading="lazy" decoding="async" style="display:block;width:100%;height:190px;object-fit:cover;border-bottom:1px solid #B9CEE3">
+                    <div style="padding:6px 8px;background:linear-gradient(180deg,#FFB347,#D96B00);color:#fff;font:700 13px/1.2 Tahoma,Verdana,sans-serif;text-transform:uppercase">Gaming Feed // Late Night Edition</div>
+                  </div>
+              - type: rss
+                title: Gaming News
+                style: detailed-list
+                limit: 15
+                collapse-after: 6
+                cache: 1h
+                feeds:
+                  - url: https://www.rockpapershotgun.com/feed
+                    title: Rock Paper Shotgun
+                  - url: https://www.pcgamer.com/rss/
+                    title: PC Gamer
+                  - url: https://www.eurogamer.net/feed
+                    title: Eurogamer
+              - type: reddit
+                subreddit: gaming
+                title: r/gaming
+                style: vertical-list
+                show-thumbnails: true
+                limit: 12
+                collapse-after: 5
+                cache: 30m
+              - type: reddit
+                subreddit: Games
+                title: r/Games
+                style: vertical-list
+                show-thumbnails: false
+                limit: 12
+                collapse-after: 5
+                cache: 30m
+
+          - type: group
+            title: Tech Radar
+            widgets:
+              - type: html
+                title: Tech Feature
+                source: |
+                  <div style="border:1px solid #4A78B8;background:#fff;margin-bottom:4px">
+                    <img src="/static/images/technology/tech-circuit-macro.webp" alt="Circuit board macro" loading="lazy" decoding="async" style="display:block;width:100%;height:190px;object-fit:cover;border-bottom:1px solid #B9CEE3">
+                    <div style="padding:6px 8px;background:linear-gradient(180deg,#FFB347,#D96B00);color:#fff;font:700 13px/1.2 Tahoma,Verdana,sans-serif;text-transform:uppercase">Tech Radar // Raw Signal</div>
+                  </div>
+              - type: hacker-news
+                title: Hacker News
+                limit: 15
+                collapse-after: 6
+                cache: 30m
+              - type: rss
+                title: Linux & Open Source
+                style: detailed-list
+                limit: 15
+                collapse-after: 6
+                cache: 1h
+                feeds:
+                  - url: https://www.phoronix.com/rss.php
+                    title: Phoronix
+                  - url: https://lwn.net/headlines/rss
+                    title: LWN.net
+                  - url: https://feeds.arstechnica.com/arstechnica/index
+                    title: Ars Technica
+              - type: reddit
+                subreddit: linux
+                title: r/linux
+                style: vertical-list
+                limit: 12
+                collapse-after: 5
+                cache: 30m
+              - type: reddit
+                subreddit: selfhosted
+                title: r/selfhosted
+                style: vertical-list
+                limit: 12
+                collapse-after: 5
+                cache: 30m
+
+          - type: group
+            title: Internet Radar
+            widgets:
+              - type: rss
+                title: Interesting Feeds
+                style: horizontal-cards
+                limit: 12
+                collapse-after: 6
+                cache: 2h
+                feeds:
+                  - url: https://hnrss.org/frontpage
+                    title: Hacker News RSS
+                  - url: https://www.theverge.com/rss/index.xml
+                    title: The Verge
+                  - url: https://feeds.feedburner.com/TechCrunch/
+                    title: TechCrunch
+              - type: reddit
+                subreddit: technology
+                title: r/technology
+                style: vertical-list
+                limit: 12
+                collapse-after: 5
+                cache: 30m
+
+      - size: small
+        widgets:
+          - type: weather
+            title: Weather
+            location: ${GLANCE_WEATHER_LOCATION}
+            units: metric
+            hour-format: 24h
+
+          - type: releases
+            title: Project Watch
+            show-source-icon: true
+            limit: 8
+            collapse-after: 4
+            cache: 6h
+            repositories:
+              - glanceapp/glance
+              - danielszabo99/microbin
+
+          - type: bookmarks
+            title: Useful Sites
+            groups:
+              - title: Dev
+                color: 187 78 59
+                links:
+                  - title: GitHub Trending
+                    url: https://github.com/trending
+                  - title: Hacker News
+                    url: https://news.ycombinator.com/
+                  - title: Lobsters
+                    url: https://lobste.rs/
+              - title: Gaming
+                color: 24 100 50
+                links:
+                  - title: Rock Paper Shotgun
+                    url: https://www.rockpapershotgun.com/
+                  - title: PC Gamer
+                    url: https://www.pcgamer.com/
+                  - title: Eurogamer
+                    url: https://www.eurogamer.net/
