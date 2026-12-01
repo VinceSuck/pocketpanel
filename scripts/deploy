@@ -99,34 +99,66 @@ import json
 import os
 import urllib.error
 import urllib.request
+import uuid
 
 base = os.environ["BASE_URL"]
 
 home = urllib.request.urlopen(base + "/", timeout=8).read().decode()
 for text in (
-    "PocketPanel",
+    "PocketPanel Control Center",
     "Server Statistics",
     "Featured Services",
-    "Find Me Online",
-    "Immich",
+    "File Hosting",
+    "Files",
     'name="viewport"',
     "https://github.com/VinceSuck",
     "https://www.tiktok.com/@ihardly_knower",
 ):
     assert text in home, f"missing UI element: {text}"
+assert "Immich" not in home, "Immich UI is still present"
 
 stats = json.load(urllib.request.urlopen(base + "/api/stats", timeout=8))
-for key in ("cpu_cores", "mem_total", "disk_total", "uptime_secs", "device"):
+for key in ("cpu_cores", "load1", "mem_total", "disk_total", "uptime_secs", "device"):
     assert key in stats, f"missing stats key: {key}"
 
 health = json.load(urllib.request.urlopen(base + "/api/health", timeout=8))
 assert health.get("status") == "ok", health
 assert health.get("version"), health
 
-immich = json.load(urllib.request.urlopen(base + "/api/immich/status", timeout=8))
-assert "configured" in immich and "online" in immich, immich
+listing = json.load(urllib.request.urlopen(base + "/api/files", timeout=8))
+assert listing.get("ok") is True, listing
+assert isinstance(listing.get("files"), list), listing
+assert listing.get("max_bytes"), listing
 
-for removed in ("/pastebin/", "/glance/", "/api/files", "/api/pastebin/status"):
+# Full upload -> download -> delete round trip.
+boundary = "----pocketpanel" + uuid.uuid4().hex
+body = (
+    f"--{boundary}\r\n"
+    'Content-Disposition: form-data; name="file"; filename="deploy-check.txt"\r\n'
+    "Content-Type: text/plain\r\n\r\n"
+    "hello pocketpanel\r\n"
+    f"--{boundary}--\r\n"
+).encode()
+request = urllib.request.Request(
+    base + "/api/files/upload",
+    data=body,
+    headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+)
+uploaded = json.load(urllib.request.urlopen(request, timeout=20))
+assert uploaded.get("ok") is True, uploaded
+name = uploaded["file"]["name"]
+try:
+    download = urllib.request.urlopen(base + uploaded["file"]["url"], timeout=8)
+    assert download.read() == b"hello pocketpanel", "download content mismatch"
+finally:
+    request = urllib.request.Request(
+        base + "/api/files/delete",
+        data=json.dumps({"name": name}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    assert json.load(urllib.request.urlopen(request, timeout=8)).get("ok") is True
+
+for removed in ("/pastebin/", "/glance/", "/api/pastebin/status", "/api/immich/status"):
     try:
         urllib.request.urlopen(base + removed, timeout=8)
     except urllib.error.HTTPError as error:
@@ -151,4 +183,3 @@ free -m | awk 'NR == 2 { printf "Phone memory: %s MiB used of %s MiB\n", $3, $2 
 REMOTE
 
 echo "Deploy complete. Backup: $BACKUP_DIR"
-echo "Set IMMICH_URL in ~/server/pocketpanel.env on $HOST to enable the Immich card."

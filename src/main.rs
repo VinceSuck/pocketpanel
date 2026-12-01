@@ -1,17 +1,17 @@
-//! PocketPanel 2.0 — a small, dependency-light Rust dashboard for a private
-//! Tailscale-only host. It replaces the previous Flask app and the bundled
-//! Pastebin/Glance/file-storage features with a single mobile-first UI and an
-//! Immich service card.
+//! PocketPanel 2 — a small Rust dashboard for a private Tailscale-only host.
+//! It serves live system telemetry, a Windows-era UI and file hosting on the
+//! host device. Pastebin and Glance are no longer part of the stack.
 
-mod immich;
+mod files;
 mod stats;
 
-use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Multipart, Path, Request, State};
 use axum::http::{header, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use files::FileStore;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -23,11 +23,11 @@ const APP_CSS: &str = include_str!("../assets/app.css");
 const APP_JS: &str = include_str!("../assets/app.js");
 
 struct AppState {
-    immich_url: String,
     static_dir: PathBuf,
     allow_all: bool,
     cpu: Mutex<stats::CpuTimes>,
     started: Instant,
+    files: FileStore,
 }
 
 /// Load `KEY=VALUE` pairs from `~/server/pocketpanel.env` without overwriting
@@ -177,8 +177,14 @@ async fn api_stats(State(state): State<Arc<AppState>>) -> Response {
         .into_response()
 }
 
-async fn api_immich(State(state): State<Arc<AppState>>) -> Response {
-    let body = immich::check(&state.immich_url).await;
+async fn api_health(State(state): State<Arc<AppState>>) -> Response {
+    let body = serde_json::json!({
+        "status": "ok",
+        "service": "pocketpanel",
+        "version": env!("CARGO_PKG_VERSION"),
+        "uptime_secs": state.started.elapsed().as_secs(),
+        "files_max_bytes": state.files.max_bytes
+    });
     (
         [(header::CACHE_CONTROL, "no-store")],
         Json(body),
@@ -186,19 +192,42 @@ async fn api_immich(State(state): State<Arc<AppState>>) -> Response {
         .into_response()
 }
 
-async fn api_health(State(state): State<Arc<AppState>>) -> Response {
-    let body = serde_json::json!({
-        "status": "ok",
-        "service": "pocketpanel",
-        "version": env!("CARGO_PKG_VERSION"),
-        "uptime_secs": state.started.elapsed().as_secs(),
-        "immich_configured": !state.immich_url.trim().is_empty()
-    });
+async fn api_files(State(state): State<Arc<AppState>>) -> Response {
+    let files = state.files.list().await;
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(body),
+        Json(serde_json::json!({
+            "ok": true,
+            "files": files,
+            "max_bytes": state.files.max_bytes
+        })),
     )
         .into_response()
+}
+
+async fn api_files_upload(State(state): State<Arc<AppState>>, multipart: Multipart) -> Response {
+    state.files.save(multipart).await
+}
+
+async fn api_files_delete(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    match body.get("name").and_then(|value| value.as_str()) {
+        Some(name) => state.files.delete(name).await,
+        None => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "ok": false, "error": "invalid filename" })),
+        )
+            .into_response(),
+    }
+}
+
+async fn files_download(
+    State(state): State<Arc<AppState>>,
+    Path(name): Path<String>,
+) -> Response {
+    state.files.download(&name).await
 }
 
 #[tokio::main]
@@ -210,29 +239,43 @@ async fn main() {
         .and_then(|value| value.parse().ok())
         .unwrap_or(8080);
     let bind = std::env::var("POCKETPANEL_BIND").unwrap_or_else(|_| "0.0.0.0".to_string());
-    let immich_url = std::env::var("IMMICH_URL").unwrap_or_default();
-    let static_dir = std::env::var("POCKETPANEL_STATIC_DIR")
-        .unwrap_or_else(|_| "static".to_string());
+    let static_dir =
+        std::env::var("POCKETPANEL_STATIC_DIR").unwrap_or_else(|_| "static".to_string());
     let allow_all = std::env::var("POCKETPANEL_ALLOW_ALL")
         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
 
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    let files_dir = std::env::var("POCKETPANEL_FILES_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(home).join("server").join("files"));
+    let max_bytes: u64 = std::env::var("POCKETPANEL_FILES_MAX_BYTES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(512 * 1024 * 1024);
+    let files = FileStore::new(files_dir.clone(), max_bytes);
+
     let state = Arc::new(AppState {
-        immich_url: immich_url.clone(),
         static_dir: PathBuf::from(static_dir),
         allow_all,
         cpu: Mutex::new(stats::CpuTimes::read()),
         started: Instant::now(),
+        files,
     });
 
+    let body_limit = max_bytes.saturating_add(1024 * 1024) as usize;
     let app = Router::new()
         .route("/", get(index))
         .route("/assets/{*file}", get(asset))
         .route("/static/images/{*path}", get(image))
         .route("/api/stats", get(api_stats))
-        .route("/api/immich/status", get(api_immich))
         .route("/api/health", get(api_health))
+        .route("/api/files", get(api_files))
+        .route("/api/files/upload", post(api_files_upload))
+        .route("/api/files/delete", post(api_files_delete))
+        .route("/files/download/{name}", get(files_download))
         .fallback(fallback)
+        .layer(DefaultBodyLimit::max(body_limit))
         .layer(middleware::from_fn_with_state(state.clone(), gate))
         .with_state(state);
 
@@ -245,11 +288,11 @@ async fn main() {
         }
     };
 
-    if immich_url.trim().is_empty() {
-        println!("PocketPanel listening on {address} (Immich not configured)");
-    } else {
-        println!("PocketPanel listening on {address} (Immich: {immich_url})");
-    }
+    println!(
+        "PocketPanel listening on {address} (files: {}, max {} bytes)",
+        files_dir.display(),
+        max_bytes
+    );
 
     if let Err(error) = axum::serve(
         listener,

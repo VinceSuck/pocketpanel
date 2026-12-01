@@ -1,197 +1,234 @@
-/* PocketPanel 2.0 frontend — no frameworks, no build step. */
-(function () {
-  "use strict";
+const ui = {
+  statusDotPanel: document.getElementById('dotPanel'),
+  footerStatus: document.getElementById('footerStatus'),
+  tickerText: document.getElementById('tickerText'),
+  cpu: document.getElementById('cpu'), cpuBar: document.getElementById('cpuBar'), cpuSub: document.getElementById('cpuSub'),
+  ram: document.getElementById('ram'), ramDetail: document.getElementById('ramDetail'), ramBar: document.getElementById('ramBar'),
+  disk: document.getElementById('disk'), diskDetail: document.getElementById('diskDetail'), diskBar: document.getElementById('diskBar'),
+  uptime: document.getElementById('uptime'), device: document.getElementById('device'), android: document.getElementById('android'), ip: document.getElementById('ip'),
+  heroDevice: document.getElementById('heroDevice'), heroUptime: document.getElementById('heroUptime'), heroIp: document.getElementById('heroIp'),
+  sigPanel: document.getElementById('sigPanel'), sigFiles: document.getElementById('sigFiles'),
+  dotFiles: document.getElementById('dotFiles')
+};
 
-  var STATS_INTERVAL = 10000;
-  var IMMICH_INTERVAL = 15000;
-  var statsTimer = null;
-  var immichTimer = null;
+const tabs = document.querySelectorAll('button.nav-btn');
+let activeView = 'dashboard';
+let pollTimer = null;
+let pollAbort = null;
+let pollRun = 0;
 
-  function $(id) {
-    return document.getElementById(id);
+function setText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
+function setWidth(el, percent) {
+  if (!el) return;
+  const n = Math.max(0, Math.min(100, Number(percent) || 0));
+  el.style.width = n + '%';
+  el.classList.toggle('warn', n >= 70 && n < 90);
+  el.classList.toggle('bad', n >= 90);
+}
+function clampPercent(value) { const n = Number(value); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; }
+function setSignal(el, dot, ok, text) {
+  setText(el, text || (ok ? 'ONLINE' : 'DOWN'));
+  if (el) el.classList.toggle('off', !ok);
+  if (dot) { dot.classList.toggle('on', !!ok); dot.classList.toggle('off', !ok); }
+}
+function setStatus(online) {
+  setSignal(ui.sigPanel, ui.statusDotPanel, online, online ? 'ONLINE' : 'OFFLINE');
+  setText(ui.footerStatus, (online ? 'ONLINE' : 'OFFLINE') + ' // Refreshes every 10 seconds');
+  setText(ui.tickerText, online
+    ? 'ONLINE: PocketPanel is serving real Redmi stats over Tailscale. File hosting is available from this node.'
+    : 'OFFLINE: PocketPanel could not refresh stats. Check the service on the Redmi node.');
+}
+
+function fmtBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return n + ' B';
+  const units = ['KB','MB','GB','TB'];
+  let v = n / 1024, i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return v.toFixed(v >= 10 ? 1 : 2) + ' ' + units[i];
+}
+function fmtUptime(seconds) {
+  const n = Number(seconds) || 0;
+  if (!n) return '--';
+  const d = Math.floor(n / 86400);
+  const h = Math.floor((n % 86400) / 3600);
+  const m = Math.floor((n % 3600) / 60);
+  if (d > 0) return d + 'd ' + h + 'h';
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+function fmtTime(ts) {
+  const d = new Date((Number(ts) || 0) * 1000);
+  if (isNaN(d.getTime())) return '--';
+  return d.toLocaleString();
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeHtmlAttr(s) { return escapeHtml(s).replace(/"/g, '&quot;'); }
+
+async function checkFiles() {
+  try {
+    const r = await fetch('/api/files', { cache: 'no-store' });
+    const data = await r.json();
+    setSignal(ui.sigFiles, ui.dotFiles, r.ok && data.ok, r.ok && data.ok ? 'ONLINE' : 'DOWN');
+  } catch (e) {
+    setSignal(ui.sigFiles, ui.dotFiles, false, 'DOWN');
   }
+}
 
-  function setText(id, value) {
-    var node = $(id);
-    if (node) node.textContent = value;
-  }
-
-  function setWidth(id, percent) {
-    var node = $(id);
-    if (node) node.style.width = Math.max(0, Math.min(100, percent)) + "%";
-  }
-
-  function setBadge(id, label, tone) {
-    var node = $(id);
-    if (!node) return;
-    node.textContent = label;
-    node.className = "badge" + (tone ? " badge-" + tone : "");
-  }
-
-  function setDot(id, tone) {
-    var node = $(id);
-    if (!node) return;
-    node.className = "dot" + (tone ? " dot-" + tone : "");
-  }
-
-  function bytes(value) {
-    if (!value || value <= 0) return "0 B";
-    var units = ["B", "KB", "MB", "GB", "TB"];
-    var index = Math.floor(Math.log(value) / Math.log(1024));
-    index = Math.min(index, units.length - 1);
-    var amount = value / Math.pow(1024, index);
-    var digits = amount >= 100 ? 0 : amount >= 10 ? 1 : 2;
-    return amount.toFixed(digits) + " " + units[index];
-  }
-
-  function uptime(seconds) {
-    if (!seconds || seconds < 0) return "—";
-    var days = Math.floor(seconds / 86400);
-    var hours = Math.floor((seconds % 86400) / 3600);
-    var minutes = Math.floor((seconds % 3600) / 60);
-    if (days > 0) return days + "d " + hours + "h";
-    if (hours > 0) return hours + "h " + minutes + "m";
-    return minutes + "m";
-  }
-
-  function percent(value) {
-    return (Math.round(value * 10) / 10).toFixed(1) + "%";
-  }
-
-  function showLink(anchor, url) {
-    if (!anchor) return;
-    if (url) {
-      anchor.href = url;
-      anchor.hidden = false;
-    } else {
-      anchor.hidden = true;
-      anchor.removeAttribute("href");
+async function loadFiles() {
+  const body = document.getElementById('filesBody');
+  const status = document.getElementById('fileStatus');
+  try {
+    const r = await fetch('/api/files', { cache: 'no-store' });
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error(data.error || 'Failed');
+    status.textContent = `Max upload size: ${fmtBytes(data.max_bytes)}. Files stored on Redmi.`;
+    setSignal(ui.sigFiles, ui.dotFiles, true, 'ONLINE');
+    const files = data.files || [];
+    if (!files.length) {
+      body.innerHTML = '<tr><td colspan="4" class="muted">No files uploaded yet.</td></tr>';
+      return;
     }
+    body.innerHTML = files.map(f => `
+      <tr>
+        <td>${escapeHtml(f.name)}</td>
+        <td>${fmtBytes(f.size)}</td>
+        <td>${fmtTime(f.mtime)}</td>
+        <td><div class="btn-row">
+          <a class="mini-btn" href="${encodeURI(f.url)}" download>Download</a>
+          <button class="mini-btn danger" data-delete="${escapeHtmlAttr(f.name)}">Delete</button>
+        </div></td>
+      </tr>`).join('');
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">Could not load files.</td></tr>';
+    status.textContent = 'Could not load files: ' + (e.message || 'error');
+    setSignal(ui.sigFiles, ui.dotFiles, false, 'DOWN');
   }
+}
 
-  function refreshStats() {
-    return fetch("/api/stats", { cache: "no-store" })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(function (stats) {
-        var loadPercent = stats.cpu_cores ? (stats.load1 / stats.cpu_cores) * 100 : 0;
-        setText("statLoad", stats.load1.toFixed(2));
-        setWidth("barLoad", loadPercent);
-        var parts = [stats.cpu_cores + " cores"];
-        if (stats.cpu_freq_mhz) parts.push(stats.cpu_freq_mhz + " MHz");
-        if (stats.cpu_percent !== null) parts.push("CPU " + percent(stats.cpu_percent));
-        setText("subLoad", parts.join(" · "));
-
-        setText("statMem", percent(stats.mem_percent));
-        setWidth("barMem", stats.mem_percent);
-        setText("subMem", bytes(stats.mem_used) + " of " + bytes(stats.mem_total));
-
-        setText("statDisk", percent(stats.disk_percent));
-        setWidth("barDisk", stats.disk_percent);
-        setText("subDisk", bytes(stats.disk_used) + " of " + bytes(stats.disk_total));
-
-        setText("statUptime", uptime(stats.uptime_secs));
-        setText("subUptime", stats.device + " · " + stats.android);
-
-        setText("devModel", stats.device);
-        setText("devAndroid", stats.android);
-        setText("devHost", stats.hostname);
-        setText("devIp", stats.ip);
-        setText("devLoad", stats.load1.toFixed(2) + " / " + stats.load5.toFixed(2) + " / " + stats.load15.toFixed(2));
-        setText("devTemp", stats.temperature_c === null ? "n/a" : stats.temperature_c.toFixed(1) + " °C");
-
-        setText("heroHost", stats.hostname);
-        setText("heroStatus", "ONLINE");
-        setText("footerStatus", "ONLINE // refreshed " + new Date().toLocaleTimeString());
-        setText("lastUpdate", new Date().toLocaleTimeString());
-      })
-      .catch(function () {
-        setText("heroStatus", "DEGRADED");
-        setText("footerStatus", "DEGRADED // stats unavailable");
-      });
+document.getElementById('fileUploadForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('fileInput');
+  const status = document.getElementById('fileStatus');
+  if (!input.files || !input.files[0]) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  status.textContent = 'Uploading ' + input.files[0].name + '…';
+  try {
+    const r = await fetch('/api/files/upload', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.ok) throw new Error(data.error || 'Upload failed');
+    status.textContent = 'Uploaded: ' + data.file.name;
+    input.value = '';
+    loadFiles();
+  } catch (err) {
+    status.textContent = 'Upload failed: ' + (err.message || 'error');
   }
+});
 
-  function refreshImmich() {
-    return fetch("/api/immich/status", { cache: "no-store" })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(function (info) {
-        var hint = $("immichHint");
-        var text = $("immichText");
-
-        if (!info.configured) {
-          setBadge("badgeImmich", "NOT SET", "warn");
-          setBadge("immichBadge", "NOT SET", "warn");
-          setDot("dotImmich", "warn");
-          if (hint) hint.textContent = "Immich is not configured. Set IMMICH_URL on the server and restart PocketPanel.";
-          if (text) text.textContent = "Photo and video backup. Not configured yet — set IMMICH_URL to your Immich host.";
-          showLink($("navImmich"), null);
-          showLink($("heroImmich"), null);
-          showLink($("immichLink"), null);
-          showLink($("quickImmich"), null);
-          return;
-        }
-
-        if (info.online) {
-          setBadge("badgeImmich", "ONLINE", "on");
-          setBadge("immichBadge", "ONLINE", "on");
-          setDot("dotImmich", "on");
-          if (hint) hint.textContent = "Immich responded in " + info.latency_ms + " ms.";
-          if (text) text.textContent = "Photo and video backup, running at " + info.url + ".";
-          showLink($("navImmich"), info.url);
-          showLink($("heroImmich"), info.url);
-          showLink($("immichLink"), info.url);
-          showLink($("quickImmich"), info.url);
-          return;
-        }
-
-        setBadge("badgeImmich", "OFFLINE", "off");
-        setBadge("immichBadge", "OFFLINE", "off");
-        setDot("dotImmich", "off");
-        if (hint) {
-          hint.textContent = info.status === "https-unsupported"
-            ? "Immich URL uses HTTPS, which this probe does not support. Use plain HTTP over Tailscale."
-            : "No response from " + info.url + " (" + info.status + ").";
-        }
-        if (text) text.textContent = "Configured at " + info.url + " but not responding right now.";
-        // Keep the link visible: the service may be starting.
-        showLink($("navImmich"), info.url);
-        showLink($("heroImmich"), info.url);
-        showLink($("immichLink"), info.url);
-        showLink($("quickImmich"), info.url);
-      })
-      .catch(function () {
-        setBadge("immichBadge", "UNKNOWN", "");
-        setDot("dotImmich", "warn");
-      });
+document.getElementById('filesRefresh').addEventListener('click', loadFiles);
+document.getElementById('filesBody').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-delete]');
+  if (!btn) return;
+  const name = btn.getAttribute('data-delete');
+  if (!confirm('Delete "' + name + '"?')) return;
+  const status = document.getElementById('fileStatus');
+  try {
+    const r = await fetch('/api/files/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.ok) throw new Error(data.error || 'Delete failed');
+    status.textContent = 'Deleted: ' + name;
+    loadFiles();
+  } catch (err) {
+    status.textContent = 'Delete failed: ' + (err.message || 'error');
   }
+});
 
-  function startTimers() {
-    stopTimers();
-    refreshStats();
-    refreshImmich();
-    statsTimer = window.setInterval(refreshStats, STATS_INTERVAL);
-    immichTimer = window.setInterval(refreshImmich, IMMICH_INTERVAL);
-  }
-
-  function stopTimers() {
-    if (statsTimer) window.clearInterval(statsTimer);
-    if (immichTimer) window.clearInterval(immichTimer);
-    statsTimer = null;
-    immichTimer = null;
-  }
-
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) {
-      stopTimers();
-    } else {
-      startTimers();
-    }
+function showView(name) {
+  activeView = name;
+  ['dashboard', 'files'].forEach((view) => {
+    document.getElementById('view-' + view).hidden = view !== name;
   });
+  tabs.forEach((tab) => {
+    const active = tab.dataset.view === name;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+  if (name === 'files') { stopPolling(); loadFiles(); }
+  else { update(); }
+}
 
-  document.addEventListener("DOMContentLoaded", startTimers);
-})();
+function stopPolling() {
+  pollRun += 1;
+  if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; }
+  if (pollAbort) { pollAbort.abort(); pollAbort = null; }
+}
+function schedulePoll(delay) {
+  if (pollTimer !== null) clearTimeout(pollTimer);
+  pollTimer = setTimeout(update, delay);
+}
+
+async function update() {
+  if (document.hidden || activeView !== 'dashboard') { stopPolling(); return; }
+  const run = ++pollRun;
+  if (pollAbort) pollAbort.abort();
+  const controller = new AbortController();
+  pollAbort = controller;
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch('/api/stats', { cache: 'no-store', signal: controller.signal });
+    const stats = await response.json();
+    if (run !== pollRun) return;
+    if (!response.ok) throw new Error('Failed to fetch stats');
+
+    const cores = Number(stats.cpu_cores) || 1;
+    const load = Number(stats.load1) || 0;
+    setText(ui.cpu, load.toFixed(2));
+    setWidth(ui.cpuBar, clampPercent((load / cores) * 100));
+    const cpuParts = [cores + ' cores'];
+    if (stats.cpu_freq_mhz) cpuParts.push(stats.cpu_freq_mhz + ' MHz');
+    if (stats.cpu_percent !== null && stats.cpu_percent !== undefined) cpuParts.push(Math.round(stats.cpu_percent) + '% CPU');
+    if (stats.temperature_c !== null && stats.temperature_c !== undefined) cpuParts.push(stats.temperature_c + ' °C');
+    setText(ui.cpuSub, cpuParts.join(' · '));
+
+    setText(ui.ram, clampPercent(stats.mem_percent).toFixed(0) + '%');
+    setText(ui.ramDetail, fmtBytes(stats.mem_used) + ' / ' + fmtBytes(stats.mem_total));
+    setWidth(ui.ramBar, stats.mem_percent);
+
+    setText(ui.disk, clampPercent(stats.disk_percent).toFixed(0) + '%');
+    setText(ui.diskDetail, fmtBytes(stats.disk_used) + ' / ' + fmtBytes(stats.disk_total));
+    setWidth(ui.diskBar, stats.disk_percent);
+
+    const up = fmtUptime(stats.uptime_secs);
+    setText(ui.uptime, up);
+    setText(ui.device, stats.device || 'Android');
+    setText(ui.android, stats.android || 'Unavailable');
+    setText(ui.ip, stats.ip || 'Unavailable');
+    setText(ui.heroDevice, stats.device || 'Android');
+    setText(ui.heroUptime, up);
+    setText(ui.heroIp, stats.ip || 'Unavailable');
+    setStatus(true);
+    schedulePoll(10000);
+  } catch (error) {
+    if (run !== pollRun) return;
+    setStatus(false);
+    schedulePoll(5000);
+  } finally {
+    clearTimeout(timeout);
+    if (pollAbort === controller) pollAbort = null;
+  }
+}
+
+tabs.forEach((tab) => tab.addEventListener('click', () => showView(tab.dataset.view)));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopPolling();
+  else if (activeView === 'dashboard') update();
+});
+window.addEventListener('pagehide', stopPolling);
+
+update();
+checkFiles();

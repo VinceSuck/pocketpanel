@@ -1,19 +1,18 @@
 # PocketPanel
 
-PocketPanel is a small, private dashboard for an Android phone running
-[Termux](https://termux.dev/). It shows real system telemetry from the host,
-links to an [Immich](https://immich.app/) media server, and stays reachable only
-over [Tailscale](https://tailscale.com/).
+PocketPanel is a small, private control center for an Android phone running
+[Termux](https://termux.dev/). It serves live system telemetry and a private
+file drop for devices on the same [Tailscale](https://tailscale.com/) network,
+wrapped in a classic Windows-era / early-2000s web portal.
 
-Version 2 is a complete Rust rewrite of the original Flask dashboard. The
-Pastebin (MicroBin), Glance and file-hosting features have been removed;
-Immich replaces them. The UI is mobile-first: a single-column stack on phones,
-two columns on desktop, 44 px touch targets, no horizontal scrolling, and no
-frontend framework.
+Version 2 is a complete Rust rewrite of the original Flask dashboard. Pastebin
+(MicroBin), Glance and Immich are not part of the stack: the only extra service
+is file hosting, which runs inside the same binary.
 
 - **Rust service** — `axum` + `tokio`, one static ARM64 binary (~900 KB)
 - **No database, no Docker, no Node** — reads `/proc`, `statvfs` and `sysinfo`
-- **Mobile-first UI** — embedded HTML/CSS/JS, no build step, no tracking
+- **Mobile-first** — responsive two-column desktop layout that stacks on phones,
+  large touch targets, safe-area friendly
 - **Tailscale-only** — loopback and CGNAT/ULA source allowlist enforced in code
 
 ## Features
@@ -21,15 +20,15 @@ frontend framework.
 - **Live host stats** — load average, memory, storage, uptime, CPU cores and
   frequency, temperature, device model, Android version and Tailscale address,
   refreshed every 10 seconds while the tab is visible.
-- **Immich service card** — real health probe against `IMMICH_URL` with latency,
-  plus links in the nav, hero, service card and quick links.
-- **Responsive layout** — phone-first CSS, safe-area insets, sticky header,
-  horizontally scrollable nav, lazy-loaded gallery images.
+- **File hosting** — upload, list, download and delete files from any device on
+  the tailnet. Files are stored on the host, collisions get a numeric suffix
+  (`name-1.ext`), and the default limit is 512 MiB.
+- **Classic portal design** — blue gradient title bars, orange section headers,
+  square bordered panels, Tahoma/Verdana/Georgia typography and underlined
+  links.
 - **Honest metrics on Android** — where Android 14 blocks `/proc/stat`, the API
   returns `cpu_percent: null` instead of inventing a number, and the UI shows
-  load average (which the kernel does expose) instead of fake CPU usage.
-- **Retro Windows-era visual identity** — blue gradient title bars, orange
-  headers, square bordered panels, Tahoma/Verdana/Georgia typography.
+  kernel load average instead of fake CPU usage.
 
 ## Architecture
 
@@ -38,18 +37,15 @@ Browser (Tailscale device)
         |
         v
 PocketPanel (Rust/axum, 0.0.0.0:8080)
-  |-- /                 embedded dashboard UI
-  |-- /assets/*         embedded CSS/JS
-  |-- /static/images/*  local WebP photos
-  |-- /api/stats        JSON telemetry
-  |-- /api/health       service health
-  `-- /api/immich/status  Immich ping (link only, no proxying)
+  |-- /                    dashboard UI
+  |-- /assets/*            embedded CSS/JS
+  |-- /static/images/*     local WebP photos
+  |-- /api/stats           JSON telemetry
+  |-- /api/health          service health
+  `-- /api/files, /files/download/*, /api/files/upload, /api/files/delete
 ```
 
-Immich runs on its own machine and keeps its own hostname. PocketPanel does not
-proxy it: Immich is designed to be served at the root of a host, and sub-path
-proxying breaks uploads and websockets. Tailscale provides transport encryption,
-so the probe and links use plain `http://`.
+File hosting runs in-process; there is no separate server to supervise.
 
 ## Requirements
 
@@ -89,7 +85,7 @@ needed.
 ## Running
 
 ```sh
-IMMICH_URL=http://100.64.0.10:2283 ./target/release/pocketpanel
+./target/release/pocketpanel
 ```
 
 The service listens on `0.0.0.0:8080` and rejects any request whose source
@@ -110,15 +106,13 @@ overwriting existing variables.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `IMMICH_URL` | Base URL of the Immich server, e.g. `http://100.64.0.10:2283` | unset |
 | `POCKETPANEL_PORT` | Listen port | `8080` |
 | `POCKETPANEL_BIND` | Listen address | `0.0.0.0` |
 | `POCKETPANEL_STATIC_DIR` | Directory containing `images/` | `static` |
+| `POCKETPANEL_FILES_DIR` | Upload directory | `~/server/files` |
+| `POCKETPANEL_FILES_MAX_BYTES` | Maximum upload size | `536870912` (512 MiB) |
 | `POCKETPANEL_ALLOW_ALL` | `1` disables the allowlist (local testing only) | `0` |
 | `POCKET_SSH_HOST` | SSH target used by `scripts/deploy` | `pocket` |
-
-The Immich probe supports `http://` only. HTTPS would require a separate
-reverse proxy; Tailscale already encrypts traffic in transit.
 
 ## API
 
@@ -126,23 +120,25 @@ reverse proxy; Tailscale already encrypts traffic in transit.
 |---|---|
 | `GET /api/stats` | Host telemetry as JSON |
 | `GET /api/health` | Service status, version and process uptime |
-| `GET /api/immich/status` | `configured`, `online`, `status`, `url`, `latency_ms` |
+| `GET /api/files` | `{ok, files: [{name, size, mtime, url}], max_bytes}` |
+| `POST /api/files/upload` | Multipart upload, field name `file` |
+| `GET /files/download/<name>` | Download a stored file |
+| `POST /api/files/delete` | JSON body `{"name": "file.txt"}` |
 
 `cpu_percent` is `null` on Android hosts where `/proc/stat` is restricted.
 
 ## Deploying to a Termux host
 
 The deploy script cross-compiles the static binary, backs up the current
-production files, stops the old services, swaps the binary, starts it, verifies
-hashes and runs HTTP/remote smoke tests.
+production files, stops the old service, swaps the binary, starts it, verifies
+hashes and runs HTTP/remote smoke tests, including a file upload round trip.
 
 ```sh
 POCKET_SSH_HOST=your-host ./scripts/deploy
 ```
 
 It assumes an SSH host alias in `~/.ssh/config`. It does not stop SSH or install
-packages. Existing Pastebin/Glance data directories are **not** deleted by the
-deploy; they are simply no longer started.
+packages.
 
 ## Project layout
 
@@ -152,7 +148,7 @@ deploy; they are simply no longer started.
 ├── src/
 │   ├── main.rs        # router, allowlist, static assets, APIs
 │   ├── stats.rs       # /proc, statvfs, sysinfo, getprop, route lookup
-│   └── immich.rs      # TCP health probe
+│   └── files.rs       # upload/list/download/delete
 ├── assets/            # embedded index.html, app.css, app.js
 ├── scripts/           # deploy and Termux service helpers
 └── static/images/     # local WebP photos + ASSETS.md attribution
@@ -168,8 +164,9 @@ for source links, authors and license details.
 
 - Access is restricted to loopback and Tailscale sources in application code.
 - No secrets, tokens or private keys are stored in this repository.
-- Immich credentials stay in Immich; PocketPanel only pings its public endpoint.
+- Uploaded files are served as attachments, never rendered inline.
 - Keep the service behind Tailscale; do not port-forward it.
+- Treat uploaded files as untrusted and back up anything important.
 
 ## Links
 
