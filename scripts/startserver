@@ -1,31 +1,25 @@
 #!/data/data/com.termux/files/usr/bin/bash
 
-termux-wake-lock
-sshd
+termux-wake-lock 2>/dev/null || true
+pgrep -x sshd >/dev/null || sshd
 
 pkill -f '[p]ython -m http.server 8080' 2>/dev/null || true
 
-if ! pgrep -f '[d]ashboard.py' >/dev/null; then
-    nohup python "$HOME/server/dashboard.py" \
-        > "$HOME/server/dashboard.log" 2>&1 < /dev/null &
+if ! pgrep -x pocketpanel >/dev/null; then
+    cd "$HOME/server" || exit 1
+    nohup ./pocketpanel >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+    sleep 1
 fi
 
-if [ -x "$HOME/bin/microbin-start" ]; then
-    "$HOME/bin/microbin-start" || \
-        echo "Warning: MicroBin failed to start. See ~/server/microbin.log" >&2
-fi
-
-if [ -x "$HOME/bin/glance-start" ]; then
-    "$HOME/bin/glance-start" || \
-        echo "Warning: Glance failed to start. See ~/server/glance/glance.log" >&2
-fi
-
-echo "PocketPanel is online!"
-if [ -n "${POCKETPANEL_PUBLIC_HOST:-}" ]; then
-    echo "http://${POCKETPANEL_PUBLIC_HOST}:8080"
-    echo "Pastebin: http://${POCKETPANEL_PUBLIC_HOST}:8080/pastebin/"
-    echo "Glance:   http://${POCKETPANEL_PUBLIC_HOST}:8080/glance/"
+if pgrep -x pocketpanel >/dev/null; then
+    echo "PocketPanel is online!"
+    if [ -n "${POCKETPANEL_PUBLIC_HOST:-}" ]; then
+        echo "http://${POCKETPANEL_PUBLIC_HOST}:8080"
+    else
+        echo "Open http://<device-ip>:8080 over Tailscale."
+        echo "Set POCKETPANEL_PUBLIC_HOST to print the full URL."
+    fi
 else
-    echo "Open http://<device-ip>:8080 over Tailscale."
-    echo "Set POCKETPANEL_PUBLIC_HOST to print full service URLs."
+    echo "PocketPanel failed to start. See ~/server/pocketpanel.log" >&2
+    exit 1
 fi

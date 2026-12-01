@@ -13,7 +13,11 @@ id_ed25519*
 known_hosts
 *.token
 
-# Python
+# Rust
+/target/
+**/*.rs.bk
+
+# Python (legacy tooling)
 __pycache__/
 *.py[cod]
 *.pyo

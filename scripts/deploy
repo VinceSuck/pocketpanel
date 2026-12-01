@@ -5,25 +5,30 @@ HOST="${POCKET_SSH_HOST:-pocket}"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-SCRIPTS=()
-for script in scripts/*; do
-    [ "$script" = "scripts/deploy" ] && continue
-    SCRIPTS+=("$script")
-done
+TARGET="aarch64-unknown-linux-musl"
+BIN="target/$TARGET/release/pocketpanel"
 
-for command in ssh scp sha256sum python3; do
+for command in ssh scp cargo rustc sha256sum python3; do
     command -v "$command" >/dev/null 2>&1 || {
         echo "Missing required command: $command" >&2
         exit 1
     }
 done
 
+LLD="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+if [ ! -x "$LLD" ]; then
+    echo "rust-lld not found at $LLD" >&2
+    exit 1
+fi
+
+echo "Building static $TARGET binary..."
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$LLD" \
+    cargo build --release --target "$TARGET"
+
 BASE_IP="$(ssh -G "$HOST" 2>/dev/null | awk '$1 == "hostname" { print $2; exit }')"
 BASE_URL="http://${BASE_IP}:8080"
 
-echo "Deploying PocketServer to $HOST ($BASE_URL)..."
-
-ssh -T "$HOST" 'command -v bash >/dev/null && command -v python >/dev/null && command -v sha256sum >/dev/null' >/dev/null
+echo "Deploying PocketPanel to $HOST ($BASE_URL)..."
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$(ssh -T "$HOST" bash -s "$STAMP" <<'REMOTE'
@@ -31,7 +36,7 @@ set -e
 STAMP="$1"
 DEST="$HOME/server/backups/pocketpanel-$STAMP"
 mkdir -p "$DEST"
-for f in "$HOME/server/dashboard.py" "$HOME/server/glance/glance.yml" "$HOME/bin/serverstop" "$HOME/bin/startserver" "$HOME"/bin/microbin-* "$HOME"/bin/glance-* "$HOME"/bin/paper-* "$HOME"/bin/playit-*; do
+for f in "$HOME/server/dashboard.py" "$HOME/server/pocketpanel" "$HOME/bin/startserver" "$HOME/bin/serverstop"; do
     [ -e "$f" ] && cp -p "$f" "$DEST/"
 done
 printf '%s' "$DEST"
@@ -39,69 +44,49 @@ REMOTE
 )"
 echo "Backup created: $BACKUP_DIR"
 
-# A running executable cannot be overwritten on Termux (ETXTBSY).
-ssh -T "$HOST" 'if [ -x "$HOME/bin/glance-stop" ]; then "$HOME/bin/glance-stop" || true; fi'
-
-scp dashboard.py "$HOST":~/server/dashboard.py
-scp "${SCRIPTS[@]}" "$HOST":~/bin/
-ssh -T "$HOST" 'chmod +x ~/bin/*'
-
-ssh -T "$HOST" 'mkdir -p ~/server/glance/assets ~/server/static/images ~/server/files'
-scp glance/glance.yml "$HOST":~/server/glance/glance.yml
-scp glance/glance "$HOST":~/server/glance/glance
-if [ -d glance/assets ]; then
-    scp glance/assets/* "$HOST":~/server/glance/assets/
-fi
-if [ -d static/images ]; then
-    scp -r static/images "$HOST":~/server/static/
-fi
-ssh -T "$HOST" 'chmod +x ~/server/glance/glance; rm -f ~/server/glance/assets/*.bak-*; rm -rf ~/server/static/images/icons ~/server/static/images/textures ~/server/static/images/decorative ~/server/static/images/manifest-photos.json'
-
+# A running executable cannot be overwritten on Termux (ETXTBSY), so stop
+# everything first and swap the binary in atomically.
 ssh -T "$HOST" bash -s <<'REMOTE'
-pkill -f '[p]aper.jar' 2>/dev/null || true
-pkill -f '[p]layit' 2>/dev/null || true
-rm -rf "$HOME/server/minecraft" "$HOME/server/playit" "$HOME/.config/playit_gg"
-rm -f "$HOME"/bin/paper-* "$HOME"/bin/playit-* "$HOME/bin/deploy"
+set +e
+pkill -x pocketpanel 2>/dev/null
+pkill -f '[d]ashboard.py' 2>/dev/null
+pkill -f '[m]icrobin/microbin' 2>/dev/null
+pkill -f '[g]lance/glance' 2>/dev/null
+sleep 1
+pkill -9 -x pocketpanel 2>/dev/null
+pkill -9 -f '[d]ashboard.py' 2>/dev/null
+# Retire the old service wrappers so they cannot be restarted by accident.
+rm -f "$HOME"/bin/microbin-* "$HOME"/bin/glance-*
+exit 0
 REMOTE
 
+scp -q "$BIN" "$HOST":~/server/pocketpanel.new
+ssh -T "$HOST" 'mkdir -p ~/server/static/images'
+if [ -d static/images ]; then
+    scp -q -r static/images "$HOST":~/server/static/
+fi
+scp -q scripts/startserver scripts/serverstop "$HOST":~/bin/
 ssh -T "$HOST" bash -s <<'REMOTE'
 set -e
-PIDS="$(pgrep -f '[d]ashboard.py' || true)"
-if [ -n "$PIDS" ]; then
-    kill $PIDS 2>/dev/null || true
-fi
-for _ in 1 2 3 4 5; do
-    pgrep -f '[d]ashboard.py' >/dev/null || break
-    sleep 1
-done
-PIDS="$(pgrep -f '[d]ashboard.py' || true)"
-if [ -n "$PIDS" ]; then
-    kill -9 $PIDS 2>/dev/null || true
-fi
-nohup python "$HOME/server/dashboard.py" > "$HOME/server/dashboard.log" 2>&1 < /dev/null &
+chmod +x "$HOME/bin/startserver" "$HOME/bin/serverstop"
+chmod +x "$HOME/server/pocketpanel.new"
+mv -f "$HOME/server/pocketpanel.new" "$HOME/server/pocketpanel"
+cd "$HOME/server"
+pkill -x pocketpanel 2>/dev/null || true
 sleep 1
-if ! pgrep -f '[d]ashboard.py' >/dev/null; then
-    echo "Dashboard failed to start. Recent log:" >&2
-    tail -n 30 "$HOME/server/dashboard.log" >&2
+nohup ./pocketpanel >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+sleep 1
+pgrep -x pocketpanel >/dev/null || {
+    echo "PocketPanel failed to start. Recent log:" >&2
+    tail -n 30 "$HOME/server/pocketpanel.log" >&2
     exit 1
-fi
-
-"$HOME/bin/glance-start"
+}
 REMOTE
 
-LOCAL_HASHES="$(
-    for f in dashboard.py "${SCRIPTS[@]}" glance/glance.yml glance/glance glance/assets/* static/images/*/*; do
-        [ -f "$f" ] || continue
-        printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"
-    done | LC_ALL=C sort
-)"
-REMOTE_HASHES="$(
-    ssh -T "$HOST" 'for f in ~/server/dashboard.py ~/bin/* ~/server/glance/glance.yml ~/server/glance/glance ~/server/glance/assets/* ~/server/static/images/*/*; do [ -f "$f" ] || continue; case "$f" in "$HOME/server/"*) rel="${f#$HOME/server/}";; "$HOME/bin/"*) rel="scripts/${f#$HOME/bin/}";; *) rel="$(basename "$f")";; esac; printf "%s  %s\n" "$(sha256sum "$f" | cut -d" " -f1)" "$rel"; done' | LC_ALL=C sort
-)"
-
-if [ "$LOCAL_HASHES" != "$REMOTE_HASHES" ]; then
-    echo "File hash mismatch after transfer." >&2
-    diff -u <(printf '%s\n' "$LOCAL_HASHES") <(printf '%s\n' "$REMOTE_HASHES") >&2 || true
+LOCAL_HASH="$(sha256sum "$BIN" | cut -d' ' -f1)"
+REMOTE_HASH="$(ssh -T "$HOST" 'sha256sum ~/server/pocketpanel | cut -d" " -f1')"
+if [ "$LOCAL_HASH" != "$REMOTE_HASH" ]; then
+    echo "Binary hash mismatch after transfer." >&2
     exit 1
 fi
 
@@ -113,41 +98,42 @@ import urllib.request
 
 base = os.environ["BASE_URL"]
 
-stats = json.load(urllib.request.urlopen(base + "/api/stats", timeout=8))
-assert "minecraft" not in stats, "old Minecraft stats are still present"
-
 home = urllib.request.urlopen(base + "/", timeout=8).read().decode()
-for text in ("POCKETPANEL", "/pastebin/", "/glance/", "/api/files", "Files", "Server Statistics", "Featured Services", "tab-dashboard", "https://github.com/VinceSuck", "https://www.tiktok.com/@ihardly_knower"):
+for text in (
+    "PocketPanel",
+    "Server Statistics",
+    "Featured Services",
+    "Find Me Online",
+    "Immich",
+    'name="viewport"',
+    "https://github.com/VinceSuck",
+    "https://www.tiktok.com/@ihardly_knower",
+):
     assert text in home, f"missing UI element: {text}"
-assert "Minecraft" not in home, "Minecraft UI is still present"
-assert "Fusion Light" not in home and "Qt6 Fusion" not in home, "old Qt theme remnants present"
 
-try:
-    urllib.request.urlopen(base + "/api/minecraft/status", timeout=8)
-except urllib.error.HTTPError as error:
-    assert error.code == 404, error.code
-else:
-    raise AssertionError("old Minecraft endpoint still exists")
+stats = json.load(urllib.request.urlopen(base + "/api/stats", timeout=8))
+for key in ("cpu_cores", "mem_total", "disk_total", "uptime_secs", "device"):
+    assert key in stats, f"missing stats key: {key}"
 
-pastebin = json.load(urllib.request.urlopen(base + "/api/pastebin/status", timeout=8))
-assert pastebin.get("ok") is True, pastebin
+health = json.load(urllib.request.urlopen(base + "/api/health", timeout=8))
+assert health.get("status") == "ok", health
+assert health.get("version"), health
 
-glance_status = json.load(urllib.request.urlopen(base + "/api/glance/status", timeout=8))
-assert glance_status.get("ok") is True, glance_status
+immich = json.load(urllib.request.urlopen(base + "/api/immich/status", timeout=8))
+assert "configured" in immich and "online" in immich, immich
 
-files = json.load(urllib.request.urlopen(base + "/api/files", timeout=8))
-assert files.get("ok") is True, files
+for removed in ("/pastebin/", "/glance/", "/api/files", "/api/pastebin/status"):
+    try:
+        urllib.request.urlopen(base + removed, timeout=8)
+    except urllib.error.HTTPError as error:
+        assert error.code == 404, f"{removed} returned {error.code}"
+    else:
+        raise AssertionError(f"{removed} still exists")
 
-glance_page = urllib.request.urlopen(base + "/glance/", timeout=8).read().decode()
-assert "<title>Home</title>" in glance_page, "Glance page did not render"
-assert 'href="/glance/static/' in glance_page, "Glance base URL is wrong"
-
-# Glance loads widgets through this endpoint after the shell page renders.
-glance_content = urllib.request.urlopen(
-    base + "/glance/api/pages/home/content/", timeout=8
-).read().decode()
-for text in ("PocketPanel", "Gaming News", "Hacker News", "Interesting Feeds", "Weather", "Project Watch", "Useful Sites"):
-    assert text in glance_content, f"missing Glance widget: {text}"
+image = urllib.request.urlopen(
+    base + "/static/images/hero/hero-arcade-neon.webp", timeout=8
+)
+assert image.headers.get_content_type() == "image/webp", image.headers
 
 print("HTTP checks ok")
 PY
@@ -155,15 +141,10 @@ PY
 ssh -T "$HOST" bash -s <<'REMOTE'
 set -e
 pgrep -x sshd >/dev/null || { echo "sshd is not running" >&2; exit 1; }
-for f in "$HOME/server/minecraft" "$HOME/server/playit" "$HOME/.config/playit_gg" "$HOME"/bin/paper-* "$HOME"/bin/playit-*; do
-    if [ -e "$f" ]; then
-        echo "leftover found: $f" >&2
-        exit 1
-    fi
-done
-"$HOME/bin/glance-status" >/dev/null
+pgrep -x pocketpanel >/dev/null || { echo "pocketpanel is not running" >&2; exit 1; }
 echo "Remote checks ok"
 free -m | awk 'NR == 2 { printf "Phone memory: %s MiB used of %s MiB\n", $3, $2 }'
 REMOTE
 
 echo "Deploy complete. Backup: $BACKUP_DIR"
+echo "Set IMMICH_URL in ~/server/pocketpanel.env on $HOST to enable the Immich card."

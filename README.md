@@ -1,31 +1,35 @@
 # PocketPanel
 
-PocketPanel is a private, self-hosted control panel and web portal designed for
-an Android phone running [Termux](https://termux.dev/). It bundles real system
-statistics, a themed Pastebin proxy, a file drop for trusted devices, and a
-[Glance](https://github.com/glanceapp/glance) information dashboard behind a
-Tailscale-only access layer.
+PocketPanel is a small, private dashboard for an Android phone running
+[Termux](https://termux.dev/). It shows real system telemetry from the host,
+links to an [Immich](https://immich.app/) media server, and stays reachable only
+over [Tailscale](https://tailscale.com/).
 
-The interface uses a classic Windows-era / early-2000s gaming website style:
-blue gradient title bars, orange section headers, square bordered panels, and
-compact, dense layouts. All pages are lightweight, responsive, and built with
-plain HTML, CSS and JavaScript.
+Version 2 is a complete Rust rewrite of the original Flask dashboard. The
+Pastebin (MicroBin), Glance and file-hosting features have been removed;
+Immich replaces them. The UI is mobile-first: a single-column stack on phones,
+two columns on desktop, 44 px touch targets, no horizontal scrolling, and no
+frontend framework.
+
+- **Rust service** — `axum` + `tokio`, one static ARM64 binary (~900 KB)
+- **No database, no Docker, no Node** — reads `/proc`, `statvfs` and `sysinfo`
+- **Mobile-first UI** — embedded HTML/CSS/JS, no build step, no tracking
+- **Tailscale-only** — loopback and CGNAT/ULA source allowlist enforced in code
 
 ## Features
 
-- **Live system stats** — CPU, memory, storage, uptime, device model and local
-  network address, polled from `/api/stats` every 10 seconds while visible.
-- **Service health checks** — shows whether Pastebin and Glance are responding.
-- **Pastebin proxy** — serves MicroBin under `/pastebin/`, injects the shared
-  theme, and supports optional paste titles.
-- **File hosting** — upload, list, download and delete files under a private
-  Tailscale-only endpoint. Uploads are stored on the host device.
-- **Glance portal** — reverse-proxies a Glance dashboard at `/glance/` with
-  gaming, technology, internet and personal sections.
-- **Tailscale-only access** — every route is protected by a source-address
-  allowlist for loopback and Tailscale CGNAT clients.
-- **Classic retro design** — shared styling across all three applications,
-  with locally hosted WebP images and no frontend framework.
+- **Live host stats** — load average, memory, storage, uptime, CPU cores and
+  frequency, temperature, device model, Android version and Tailscale address,
+  refreshed every 10 seconds while the tab is visible.
+- **Immich service card** — real health probe against `IMMICH_URL` with latency,
+  plus links in the nav, hero, service card and quick links.
+- **Responsive layout** — phone-first CSS, safe-area insets, sticky header,
+  horizontally scrollable nav, lazy-loaded gallery images.
+- **Honest metrics on Android** — where Android 14 blocks `/proc/stat`, the API
+  returns `cpu_percent: null` instead of inventing a number, and the UI shows
+  load average (which the kernel does expose) instead of fake CPU usage.
+- **Retro Windows-era visual identity** — blue gradient title bars, orange
+  headers, square bordered panels, Tahoma/Verdana/Georgia typography.
 
 ## Architecture
 
@@ -33,110 +37,125 @@ plain HTML, CSS and JavaScript.
 Browser (Tailscale device)
         |
         v
-PocketPanel (Flask, port 8080)
-  |-- /                 dashboard UI and system API
-  |-- /pastebin/        reverse proxy -> MicroBin (127.0.0.1:8081)
-  |-- /glance/          reverse proxy -> Glance   (127.0.0.1:8082)
-  |-- /files/           private file upload/download
-  |-- /api/*            stats, health and file APIs
+PocketPanel (Rust/axum, 0.0.0.0:8080)
+  |-- /                 embedded dashboard UI
+  |-- /assets/*         embedded CSS/JS
+  |-- /static/images/*  local WebP photos
+  |-- /api/stats        JSON telemetry
+  |-- /api/health       service health
+  `-- /api/immich/status  Immich ping (link only, no proxying)
 ```
 
-MicroBin and Glance bind to loopback only. PocketPanel is the single public
-entry point and enforces the Tailscale source allowlist before proxying.
+Immich runs on its own machine and keeps its own hostname. PocketPanel does not
+proxy it: Immich is designed to be served at the root of a host, and sub-path
+proxying breaks uploads and websockets. Tailscale provides transport encryption,
+so the probe and links use plain `http://`.
 
 ## Requirements
 
-- Python 3.10+ with Flask
-- [Termux](https://termux.dev/) on Android (ARM64), or a normal Linux host
-- [Tailscale](https://tailscale.com/) on the host and client devices
-- [MicroBin](https://github.com/danielszabo99/microbin) for the Pastebin feature
-- The vendored Glance ARM64 binary, or a compatible Glance install
-- `proot` on Termux if you use the included Glance startup script
+To run:
 
-The Glance binary in `glance/glance` is the upstream v0.8.8 ARM64 release. On a
-non-ARM64 development machine you can replace it with a build for your platform,
-or run Glance separately.
+- Linux, or Android with Termux (ARM64)
+- Tailscale on the host and on client devices
+
+To build:
+
+- Rust 1.75+ (stable)
+- `rustup target add aarch64-unknown-linux-musl` for phone builds
+
+The release binary is statically linked against musl, so it runs on Termux
+without extra libraries.
 
 ## Installation
 
 ```sh
 git clone https://github.com/VinceSuck/pocketpanel.git
 cd pocketpanel
-
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+cargo build --release
 ```
 
-Set up MicroBin and Glance separately if you want those features. PocketPanel
-expects them at:
+For the phone:
 
-- MicroBin: `127.0.0.1:8081`
-- Glance: `127.0.0.1:8082`
+```sh
+rustup target add aarch64-unknown-linux-musl
+LLD="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$LLD" \
+  cargo build --release --target aarch64-unknown-linux-musl
+```
 
-The included `glance/glance.yml` uses environment variables for the Glance host,
-port, assets path and weather location. See `scripts/glance-start` for the
-expected values.
+`rust-lld` ships with the Rust toolchain, so no cross-compiler or Docker is
+needed.
 
 ## Running
 
 ```sh
-python dashboard.py
+IMMICH_URL=http://100.64.0.10:2283 ./target/release/pocketpanel
 ```
 
-The dashboard listens on `0.0.0.0:8080` and rejects requests that do not come
-from loopback or the Tailscale CGNAT range (`100.64.0.0/10`). Open it from a
-Tailscale-connected device:
+The service listens on `0.0.0.0:8080` and rejects any request whose source
+address is not loopback, `100.64.0.0/10` or the Tailscale ULA prefix
+`fd7a:115c:a1e0::/48`.
 
 ```text
 http://<tailscale-host>:8080
 ```
 
-Do **not** expose port 8080 to the public internet. PocketPanel is designed to
-run only on a private Tailscale network.
+Do **not** publish port 8080 to the internet.
 
 ## Configuration
 
+Set environment variables directly, or put `KEY=VALUE` lines in
+`~/server/pocketpanel.env`, which the binary loads at startup without
+overwriting existing variables.
+
 | Variable | Purpose | Default |
 |---|---|---|
-| `POCKETPANEL_FILES_MAX_BYTES` | Maximum file upload size | `536870912` (512 MiB) |
-| `GLANCE_HOST` | Glance bind host | `127.0.0.1` |
-| `GLANCE_PORT` | Glance port | `8082` |
-| `GLANCE_ASSETS_PATH` | Glance custom asset directory | set by `glance-start` |
-| `GLANCE_WEATHER_LOCATION` | Weather location for Glance | unset |
+| `IMMICH_URL` | Base URL of the Immich server, e.g. `http://100.64.0.10:2283` | unset |
+| `POCKETPANEL_PORT` | Listen port | `8080` |
+| `POCKETPANEL_BIND` | Listen address | `0.0.0.0` |
+| `POCKETPANEL_STATIC_DIR` | Directory containing `images/` | `static` |
+| `POCKETPANEL_ALLOW_ALL` | `1` disables the allowlist (local testing only) | `0` |
 | `POCKET_SSH_HOST` | SSH target used by `scripts/deploy` | `pocket` |
-| `POCKETPANEL_PUBLIC_HOST` | Host printed by `scripts/startserver` | unset |
 
-Uploaded files are stored in `~/server/files` by default. Paste titles are kept
-in `~/server/microbin/data/titles.json`.
+The Immich probe supports `http://` only. HTTPS would require a separate
+reverse proxy; Tailscale already encrypts traffic in transit.
+
+## API
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/stats` | Host telemetry as JSON |
+| `GET /api/health` | Service status, version and process uptime |
+| `GET /api/immich/status` | `configured`, `online`, `status`, `url`, `latency_ms` |
+
+`cpu_percent` is `null` on Android hosts where `/proc/stat` is restricted.
 
 ## Deploying to a Termux host
 
-The deployment script uses SSH and SCP. Configure an SSH host alias in
-`~/.ssh/config` first, then run:
+The deploy script cross-compiles the static binary, backs up the current
+production files, stops the old services, swaps the binary, starts it, verifies
+hashes and runs HTTP/remote smoke tests.
 
 ```sh
 POCKET_SSH_HOST=your-host ./scripts/deploy
 ```
 
-The script backs up the current production files, copies the dashboard, scripts,
-Glance config/assets and static images, restarts the dashboard and Glance, and
-verifies hashes and HTTP endpoints. It does not stop SSH or install packages.
+It assumes an SSH host alias in `~/.ssh/config`. It does not stop SSH or install
+packages. Existing Pastebin/Glance data directories are **not** deleted by the
+deploy; they are simply no longer started.
 
 ## Project layout
 
 ```text
 .
-├── dashboard.py              # Flask app: dashboard, proxies, APIs, file host
-├── requirements.txt          # Python dependencies
-├── glance/
-│   ├── glance                # vendored Glance ARM64 binary (v0.8.8)
-│   ├── glance.yml            # Glance layout and theme config
-│   └── assets/
-│       └── pocketpanel.css   # supported Glance custom CSS
-├── scripts/                  # service and deployment helpers
-└── static/
-    └── images/               # local WebP images + ASSETS.md attribution
+├── Cargo.toml
+├── src/
+│   ├── main.rs        # router, allowlist, static assets, APIs
+│   ├── stats.rs       # /proc, statvfs, sysinfo, getprop, route lookup
+│   └── immich.rs      # TCP health probe
+├── assets/            # embedded index.html, app.css, app.js
+├── scripts/           # deploy and Termux service helpers
+└── static/images/     # local WebP photos + ASSETS.md attribution
 ```
 
 ## Image credits
@@ -147,11 +166,10 @@ for source links, authors and license details.
 
 ## Security notes
 
-- Access is restricted to loopback and Tailscale CGNAT sources.
-- No passwords, API tokens or private keys are stored in this repository.
-- File uploads and paste data remain on the host device.
+- Access is restricted to loopback and Tailscale sources in application code.
+- No secrets, tokens or private keys are stored in this repository.
+- Immich credentials stay in Immich; PocketPanel only pings its public endpoint.
 - Keep the service behind Tailscale; do not port-forward it.
-- Treat uploaded files as untrusted content and back up important data.
 
 ## Links
 
