@@ -5,6 +5,8 @@ WebP files. Attribution and license details are listed below.
 
 | File | Source | Author | License | Source URL |
 |---|---|---|---|---|
+| `phone/redmi-note-10-5g-back.webp` | Rear panel of a Redmi Note 10T | Astra.L | CC0 | https://commons.wikimedia.org/wiki/File:Redmi_Note_10T_(Back_panel).jpg |
+| `phone/redmi-note-10-5g-hero.webp` | Hero graphic composed from the Redmi Note 10T rear panel photo (derivative) | Astra.L | CC0 | https://commons.wikimedia.org/wiki/File:Redmi_Note_10T_(Back_panel).jpg |
 | `hero/hero-arcade-neon.webp` | DFC 0797 Close-up of a row of retro arcade game joysticks glowing with neon blue and pink lights | Davidfcarmona (Flickr user DFC), via Wikimedia Commons | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:DFC_0797_Close-up_of_a_row_of_retro_arcade_game_joysticks_glowing_with_neon_blue_and_pink_lights.jpg |
 | `hero/hero-arcade-hall.webp` | Takadanobaba Game Center Mikado ground floor 2019-02-24 | Asanagi | CC0 | https://commons.wikimedia.org/wiki/File:Takadanobaba_Game_Center_Mikado_ground_floor_2019-02-24.jpg |
 | `hero/hero-lan-party.webp` | LAN party in France in 2003 | Syced | CC0 | https://commons.wikimedia.org/wiki/File:LAN_party_in_France_in_2003.jpg |
