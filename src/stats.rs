@@ -13,7 +13,7 @@ use std::ffi::{CStr, CString};
 use std::fs;
 use std::net::UdpSocket;
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 
 /// Cumulative CPU jiffies from `/proc/stat`.
@@ -91,6 +91,7 @@ pub struct Stats {
     pub android: String,
     pub ip: String,
     pub user: String,
+    pub fastfetch: Vec<String>,
     pub kernel: String,
     pub packages: u64,
     pub shell: String,
@@ -258,6 +259,104 @@ fn android_version() -> String {
         Some(release) => format!("Android {release}"),
         None => format!("Linux {}", std::env::consts::ARCH),
     }
+}
+
+/// Run fastfetch on the phone and keep its plain-text rows for a short while.
+/// The web panel refreshes every 10 seconds; fastfetch takes ~0.4 s, so a
+/// 30-second cache keeps the page live without spawning it on every poll.
+fn fastfetch_lines() -> Vec<String> {
+    static CACHE: OnceLock<Mutex<Option<(std::time::Instant, Vec<String>)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cache.lock() {
+        if let Some((at, lines)) = guard.as_ref() {
+            if at.elapsed() < std::time::Duration::from_secs(30) {
+                return lines.clone();
+            }
+        }
+    }
+    let lines = run_fastfetch();
+    if !lines.is_empty() {
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some((std::time::Instant::now(), lines.clone()));
+        }
+    }
+    lines
+}
+
+fn bash_version() -> Option<String> {
+    static VERSION: OnceLock<Option<String>> = OnceLock::new();
+    VERSION
+        .get_or_init(|| {
+            Command::new("bash")
+                .args(["-c", "printf %s \"$BASH_VERSION\""])
+                .output()
+                .ok()
+                .filter(|output| output.status.success())
+                .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+        .clone()
+}
+
+fn strip_ansi(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            output.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                while let Some(next) = chars.next() {
+                    if next.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
+    output
+}
+
+fn run_fastfetch() -> Vec<String> {
+    let Ok(output) = Command::new("fastfetch")
+        .args(["--logo", "none", "--pipe"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let shell_name = login_shell();
+    let shell = match bash_version() {
+        Some(version) => {
+            let short = version.split('(').next().unwrap_or("").trim();
+            if short.is_empty() { shell_name } else { format!("{shell_name} {short}") }
+        }
+        None => shell_name,
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(strip_ansi)
+        // Different fastfetch versions separate labels with ": " or "~>".
+        .map(|line| line.replace("~>", ": "))
+        .map(|line| line.trim_end().to_string())
+        .filter(|line| !line.trim().is_empty())
+        .filter(|line| !line.trim_start().starts_with("Terminal Font:"))
+        .map(|line| {
+            if line.trim_start().starts_with("Shell:") {
+                format!("Shell: {shell}")
+            } else if line.trim_start().starts_with("Terminal:") {
+                "Terminal: web over Tailscale".to_string()
+            } else {
+                line
+            }
+        })
+        .collect()
 }
 
 fn kernel_version() -> String {
@@ -483,6 +582,7 @@ pub fn snapshot(previous: CpuTimes) -> (Stats, CpuTimes) {
         android: android_version(),
         ip: device_ip(),
         user: current_user(),
+        fastfetch: fastfetch_lines(),
         kernel: kernel_version(),
         packages: package_count(),
         shell: login_shell(),

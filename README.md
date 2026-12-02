@@ -21,6 +21,9 @@ is file hosting, which runs inside the same binary.
 - **Live host stats** — load average, memory, storage, uptime, CPU cores and
   frequency, temperature, device model, Android version and Tailscale address,
   refreshed every 10 seconds while the tab is visible.
+- **Fastfetch panel** — runs the phone's own `fastfetch --pipe` and renders its
+  rows (OS, kernel, display, CPU, GPU, swap, disks, IPs, battery, locale) with a
+  30-second cache, so the site mirrors the terminal output without the load.
 - **File hosting** — upload, list, download and delete files from any device on
   the tailnet. Files are stored on the host, collisions get a numeric suffix
   (`name-1.ext`), and the default limit is 512 MiB.
@@ -127,6 +130,9 @@ overwriting existing variables.
 | `POST /api/files/delete` | JSON body `{"name": "file.txt"}` |
 
 `cpu_percent` is `null` on Android hosts where `/proc/stat` is restricted.
+`fastfetch` is a list of plain-text rows captured from the host's own
+`fastfetch --pipe`; the list is empty and the UI falls back to `stats` fields
+when fastfetch is not installed.
 
 ## Deploying to a Termux host
 

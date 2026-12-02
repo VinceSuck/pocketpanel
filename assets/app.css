@@ -211,15 +211,15 @@ input[type=text]:focus,input[type=file]:focus,select:focus{outline:1px dotted va
 .ff-btns{flex:none;color:#B9D3F2;font:bold 10px Tahoma,sans-serif;letter-spacing:2px}
 .ff-body{display:flex;align-items:flex-start;gap:22px;padding:12px 14px 10px;
   background:radial-gradient(ellipse at 18% 0%,#0B2B5C 0%,#04122A 68%)}
-.ff-art{flex:none;margin:0;color:var(--amber);font:13px/1.08 "Lucida Console","Courier New",monospace;
+.ff-art{flex:none;margin:0;color:var(--amber);font:11.5px/1.06 "Lucida Console","Courier New",monospace;
   text-shadow:0 0 6px rgba(242,138,0,.3)}
 .ff-info{flex:1;min-width:0}
 .ff-user b{display:block;color:var(--amber);font:bold 13px "Lucida Console","Courier New",monospace}
 .ff-user .ff-rule{display:block;margin:1px 0 7px;color:#4E7CB8;
   font:11px/1 "Lucida Console","Courier New",monospace;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
-.ff-info dl{display:grid;grid-template-columns:100px 1fr;gap:1px 10px;margin:0;
-  font:11px/1.55 "Lucida Console","Courier New",monospace}
-.ff-info dt{color:var(--amber);font-weight:bold;white-space:nowrap}
+.ff-info dl{display:grid;grid-template-columns:148px 1fr;gap:1px 10px;margin:0;
+  font:10.5px/1.55 "Lucida Console","Courier New",monospace}
+.ff-info dt{color:var(--amber);font-weight:bold}
 .ff-info dd{margin:0;color:#E6F0FC;overflow-wrap:anywhere}
 .ff-pal{display:flex;gap:3px;margin-top:9px}
 .ff-pal i{display:block;width:15px;height:9px;border:1px solid rgba(255,255,255,.35)}
@@ -283,8 +283,8 @@ input[type=text]:focus,input[type=file]:focus,select:focus{outline:1px dotted va
   .np .np-body{height:190px}
   .statgrid{grid-template-columns:1fr 1fr}
   .ff-body{flex-direction:column;gap:10px;padding:10px}
-  .ff-art{font-size:12px;line-height:1.05}
-  .ff-info dl{font-size:10.5px;grid-template-columns:92px 1fr}
+  .ff-art{font-size:10.5px;line-height:1.05}
+  .ff-info dl{font-size:10px;grid-template-columns:118px 1fr}
   .log li{flex-wrap:wrap;gap:2px 8px}
   .log .ago{width:100%;margin:0}
   .file-form{flex-direction:column;align-items:stretch}

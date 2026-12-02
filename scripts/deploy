@@ -127,8 +127,9 @@ for path in images:
     assert asset.headers.get_content_type() == "image/webp", (path, asset.headers)
 
 stats = json.load(urllib.request.urlopen(base + "/api/stats", timeout=8))
-for key in ("cpu_cores", "load1", "mem_total", "disk_total", "uptime_secs", "device"):
+for key in ("cpu_cores", "load1", "mem_total", "disk_total", "uptime_secs", "device", "fastfetch"):
     assert key in stats, f"missing stats key: {key}"
+assert stats["fastfetch"], "fastfetch returned no rows"
 
 health = json.load(urllib.request.urlopen(base + "/api/health", timeout=8))
 assert health.get("status") == "ok", health

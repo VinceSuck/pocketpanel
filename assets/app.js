@@ -23,13 +23,7 @@ const ui = {
   nUpdated: document.getElementById('nUpdated'),
   rodName: document.getElementById('rodName'),
   ffTitle: document.getElementById('ffTitle'), ffUser: document.getElementById('ffUser'),
-  ffOs: document.getElementById('ffOs'), ffHost: document.getElementById('ffHost'),
-  ffKernel: document.getElementById('ffKernel'), ffUptime: document.getElementById('ffUptime'),
-  ffPackages: document.getElementById('ffPackages'), ffShell: document.getElementById('ffShell'),
-  ffRes: document.getElementById('ffRes'), ffCpu: document.getElementById('ffCpu'),
-  ffGpu: document.getElementById('ffGpu'), ffMem: document.getElementById('ffMem'),
-  ffDisk: document.getElementById('ffDisk'), ffBat: document.getElementById('ffBat'),
-  ffIp: document.getElementById('ffIp'),
+  ffList: document.getElementById('ffList'),
   fileForm: document.getElementById('fileUploadForm'), fileInput: document.getElementById('fileInput'),
   fileStatus: document.getElementById('fileStatus'), filesRefresh: document.getElementById('filesRefresh'),
   filesBody: document.getElementById('filesBody'), filesMeta: document.getElementById('filesMeta'),
@@ -119,28 +113,55 @@ function updateTicker() {
   setText(ui.tickerCopy, text);
 }
 
+function renderFastfetch(title, rows) {
+  setText(ui.ffTitle, title);
+  setText(ui.ffUser, title);
+  const signature = title + '\u0001' + rows.map(r => r[0] + '\u0000' + r[1]).join('\u0001');
+  if (ui.ffList.dataset.sig === signature) return;
+  ui.ffList.dataset.sig = signature;
+  ui.ffList.innerHTML = rows.map(([key, value]) =>
+    '<dt>' + escapeHtml(key) + '</dt><dd>' + escapeHtml(value) + '</dd>').join('');
+}
+
 function updateFastfetch(stats) {
+  const lines = Array.isArray(stats.fastfetch) ? stats.fastfetch.slice() : [];
+  let title = (stats.user || 'termux') + '@' + (stats.hostname || 'pocketpanel');
+  if (lines.length && (lines[0].includes('@') || /^-+$/.test(lines[1] || ''))) title = lines.shift();
+
+  const rows = [];
+  lines.forEach(line => {
+    if (/^-+$/.test(line)) return;
+    const split = line.indexOf(': ');
+    if (split > 0) rows.push([line.slice(0, split).trim(), line.slice(split + 2).trim()]);
+    else rows.push(['', line.trim()]);
+  });
+
+  if (rows.length) {
+    renderFastfetch(title, rows);
+    return;
+  }
+
   const cores = Number(stats.cpu_cores) || 1;
-  const user = (stats.user || 'termux') + '@' + (stats.hostname || 'pocketpanel');
-  setText(ui.ffTitle, user);
-  setText(ui.ffUser, user);
-  setText(ui.ffOs, stats.android || 'Android');
-  setText(ui.ffHost, stats.device || '--');
-  setText(ui.ffKernel, stats.kernel || '--');
-  setText(ui.ffUptime, fmtUptime(stats.uptime_secs));
-  setText(ui.ffPackages, stats.packages ? stats.packages + ' (dpkg)' : '--');
-  setText(ui.ffShell, stats.shell || 'bash');
-  setText(ui.ffRes, stats.resolution && stats.resolution !== 'unknown' ? stats.resolution : '--');
-  setText(ui.ffCpu, (stats.cpu_model || '--') + ' \u00b7 ' + cores + ' cores @ ' + (stats.cpu_freq_mhz || 0) + ' MHz');
-  setText(ui.ffGpu, stats.gpu || '--');
-  setText(ui.ffMem, fmtBytes(stats.mem_used) + ' / ' + fmtBytes(stats.mem_total) +
-    ' (' + Math.round(pct(stats.mem_percent)) + '%)');
-  setText(ui.ffDisk, fmtBytes(stats.disk_used) + ' / ' + fmtBytes(stats.disk_total) +
-    ' (' + Math.round(pct(stats.disk_percent)) + '%)');
   const battery = stats.battery_percent;
-  const batText = (battery === null || battery === undefined) ? '--' : battery + '%';
-  setText(ui.ffBat, batText + (stats.battery_status ? ' \u00b7 ' + stats.battery_status : ''));
-  setText(ui.ffIp, stats.ip || '--');
+  renderFastfetch(title, [
+    ['OS', stats.android || 'Android'],
+    ['Host', stats.device || '--'],
+    ['Kernel', stats.kernel || '--'],
+    ['Uptime', fmtUptime(stats.uptime_secs)],
+    ['Packages', stats.packages ? stats.packages + ' (dpkg)' : '--'],
+    ['Shell', stats.shell || 'bash'],
+    ['Resolution', stats.resolution && stats.resolution !== 'unknown' ? stats.resolution : '--'],
+    ['DE', 'Termux'],
+    ['CPU', (stats.cpu_model || '--') + ' \u00b7 ' + cores + ' cores @ ' + (stats.cpu_freq_mhz || 0) + ' MHz'],
+    ['GPU', stats.gpu || '--'],
+    ['Memory', fmtBytes(stats.mem_used) + ' / ' + fmtBytes(stats.mem_total) +
+      ' (' + Math.round(pct(stats.mem_percent)) + '%)'],
+    ['Disk', fmtBytes(stats.disk_used) + ' / ' + fmtBytes(stats.disk_total) +
+      ' (' + Math.round(pct(stats.disk_percent)) + '%)'],
+    ['Battery', (battery === null || battery === undefined ? '--' : battery + '%') +
+      (stats.battery_status ? ' \u00b7 ' + stats.battery_status : '')],
+    ['Tailscale', stats.ip || '--']
+  ]);
 }
 
 /* ---------- stats ---------- */
