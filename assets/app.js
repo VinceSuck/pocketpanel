@@ -22,6 +22,14 @@ const ui = {
   nIp: document.getElementById('nIp'), nTemp: document.getElementById('nTemp'), nUptime: document.getElementById('nUptime'),
   nUpdated: document.getElementById('nUpdated'),
   rodName: document.getElementById('rodName'),
+  ffTitle: document.getElementById('ffTitle'), ffUser: document.getElementById('ffUser'),
+  ffOs: document.getElementById('ffOs'), ffHost: document.getElementById('ffHost'),
+  ffKernel: document.getElementById('ffKernel'), ffUptime: document.getElementById('ffUptime'),
+  ffPackages: document.getElementById('ffPackages'), ffShell: document.getElementById('ffShell'),
+  ffRes: document.getElementById('ffRes'), ffCpu: document.getElementById('ffCpu'),
+  ffGpu: document.getElementById('ffGpu'), ffMem: document.getElementById('ffMem'),
+  ffDisk: document.getElementById('ffDisk'), ffBat: document.getElementById('ffBat'),
+  ffIp: document.getElementById('ffIp'),
   fileForm: document.getElementById('fileUploadForm'), fileInput: document.getElementById('fileInput'),
   fileStatus: document.getElementById('fileStatus'), filesRefresh: document.getElementById('filesRefresh'),
   filesBody: document.getElementById('filesBody'), filesMeta: document.getElementById('filesMeta'),
@@ -111,6 +119,30 @@ function updateTicker() {
   setText(ui.tickerCopy, text);
 }
 
+function updateFastfetch(stats) {
+  const cores = Number(stats.cpu_cores) || 1;
+  const user = (stats.user || 'termux') + '@' + (stats.hostname || 'pocketpanel');
+  setText(ui.ffTitle, user);
+  setText(ui.ffUser, user);
+  setText(ui.ffOs, stats.android || 'Android');
+  setText(ui.ffHost, stats.device || '--');
+  setText(ui.ffKernel, stats.kernel || '--');
+  setText(ui.ffUptime, fmtUptime(stats.uptime_secs));
+  setText(ui.ffPackages, stats.packages ? stats.packages + ' (dpkg)' : '--');
+  setText(ui.ffShell, stats.shell || 'bash');
+  setText(ui.ffRes, stats.resolution && stats.resolution !== 'unknown' ? stats.resolution : '--');
+  setText(ui.ffCpu, (stats.cpu_model || '--') + ' \u00b7 ' + cores + ' cores @ ' + (stats.cpu_freq_mhz || 0) + ' MHz');
+  setText(ui.ffGpu, stats.gpu || '--');
+  setText(ui.ffMem, fmtBytes(stats.mem_used) + ' / ' + fmtBytes(stats.mem_total) +
+    ' (' + Math.round(pct(stats.mem_percent)) + '%)');
+  setText(ui.ffDisk, fmtBytes(stats.disk_used) + ' / ' + fmtBytes(stats.disk_total) +
+    ' (' + Math.round(pct(stats.disk_percent)) + '%)');
+  const battery = stats.battery_percent;
+  const batText = (battery === null || battery === undefined) ? '--' : battery + '%';
+  setText(ui.ffBat, batText + (stats.battery_status ? ' \u00b7 ' + stats.battery_status : ''));
+  setText(ui.ffIp, stats.ip || '--');
+}
+
 /* ---------- stats ---------- */
 async function refreshStats() {
   if (refreshingStats || document.hidden) return;
@@ -187,6 +219,7 @@ async function refreshStats() {
 
     state.stats = stats;
     updateTicker();
+    updateFastfetch(stats);
     setStatus(true);
   } catch (error) {
     if (error && error.name === 'AbortError') return;

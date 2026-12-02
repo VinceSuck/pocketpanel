@@ -25,7 +25,7 @@
     <a href="#status">Status</a>
     <a href="#statistics">Statistics</a>
     <a href="#files">Files</a>
-    <a href="#gallery">Gallery</a>
+    <a href="#fastfetch">Fastfetch</a>
     <a href="#node">Node</a>
     <a class="spacer" href="/api/stats" target="_blank" rel="noopener">Stats API</a>
     <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">Tailscale</a>
@@ -60,7 +60,7 @@
           <a href="/api/health" target="_blank" rel="noopener">Health API</a>
           <a href="/api/files" target="_blank" rel="noopener">Files API</a>
           <a href="#node">Node details</a>
-          <a href="#gallery">Screenshot gallery</a>
+          <a href="#fastfetch">Fastfetch summary</a>
         </div>
       </div>
 
@@ -189,25 +189,51 @@
       <ul class="log" id="activityLog"><li><span class="d">[--]</span><a href="#files">Waiting for the first refresh&hellip;</a></li></ul>
       <p class="cap">Built from the modification times of files actually present in <code>~/server/files</code>. Nothing here is simulated.</p>
 
-      <h2 id="gallery"><span class="ico circle">&#9675;</span>Retro gallery</h2>
-      <div class="tracks">
-        <figure><img src="/static/images/hero/hero-arcade-neon.webp" alt="Neon arcade joysticks" loading="lazy" decoding="async"><figcaption>Arcade neon</figcaption></figure>
-        <figure><img src="/static/images/hero/hero-arcade-hall.webp" alt="Arcade hall" loading="lazy" decoding="async"><figcaption>Game center</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-arcade-museum.webp" alt="Classic arcade museum" loading="lazy" decoding="async"><figcaption>Arcade museum</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-arcade-claw.webp" alt="Claw machines" loading="lazy" decoding="async"><figcaption>Claw machines</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-retro-controller.webp" alt="Retro controller" loading="lazy" decoding="async"><figcaption>Retro pad</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-commodore-64.webp" alt="Commodore 64" loading="lazy" decoding="async"><figcaption>Commodore 64</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-nes-console.webp" alt="NES console" loading="lazy" decoding="async"><figcaption>NES console</figcaption></figure>
-        <figure><img src="/static/images/hero/hero-lan-party.webp" alt="LAN party in 2003" loading="lazy" decoding="async"><figcaption>LAN party 2003</figcaption></figure>
-        <figure><img src="/static/images/technology/tech-retro-computer.webp" alt="Retro computer museum" loading="lazy" decoding="async"><figcaption>Retro PCs</figcaption></figure>
-        <figure><img src="/static/images/technology/tech-mechanical-keyboard.webp" alt="Mechanical keyboard" loading="lazy" decoding="async"><figcaption>Mechanical keys</figcaption></figure>
-        <figure><img src="/static/images/hero/hero-urban-skate.webp" alt="Urban skateboarding" loading="lazy" decoding="async"><figcaption>Street session</figcaption></figure>
-        <figure><img src="/static/images/technology/tech-circuit-macro.webp" alt="Macro circuit board" loading="lazy" decoding="async"><figcaption>Circuit macro</figcaption></figure>
-        <figure><img src="/static/images/technology/tech-atari-computer.webp" alt="Atari 800 XL home computer" loading="lazy" decoding="async"><figcaption>Atari 800 XL</figcaption></figure>
-        <figure><img src="/static/images/gaming/gaming-controller-modern.webp" alt="Retro-style modern controller" loading="lazy" decoding="async"><figcaption>Controller</figcaption></figure>
-        <figure><img src="/static/images/hero/hero-lan-party-2004.webp" alt="DreamHack LAN party in 2004" loading="lazy" decoding="async"><figcaption>DreamHack 2004</figcaption></figure>
-        <figure><img src="/static/images/technology/tech-server-cables.webp" alt="Server rack cabling" loading="lazy" decoding="async"><figcaption>Rack cabling</figcaption></figure>
+      <h2 id="fastfetch"><span class="ico">&#9632;</span>Fastfetch</h2>
+      <div class="ff" role="group" aria-label="Fastfetch-style summary of this Redmi phone">
+        <div class="ff-bar">
+          <span class="ff-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="ff-title" id="ffTitle">termux@pocketpanel</span>
+          <span class="ff-btns" aria-hidden="true">_ &#9633; &#215;</span>
+        </div>
+        <div class="ff-body">
+          <pre class="ff-art" aria-hidden="true">     ╔════════════════╗
+     ║  ┌──────────┐  ║
+     ║  │          │  ║
+     ║  │  ▄▄▄▄▄▄  │  ║
+     ║  │  ██████  │  ║
+     ║  │  ▀▀▀▀▀▀  │  ║
+     ║  │          │  ║
+     ║  │  REDMI   │  ║
+     ║  │  NOTE 10 │  ║
+     ║  │    5G    │  ║
+     ║  │          │  ║
+     ║  └──────────┘  ║
+     ║   ●        ●   ║
+     ╚════════════════╝</pre>
+          <div class="ff-info">
+            <div class="ff-user"><b id="ffUser">termux@pocketpanel</b><span class="ff-rule">---------------------</span></div>
+            <dl>
+              <dt>OS</dt><dd id="ffOs">--</dd>
+              <dt>Host</dt><dd id="ffHost">--</dd>
+              <dt>Kernel</dt><dd id="ffKernel">--</dd>
+              <dt>Uptime</dt><dd id="ffUptime">--</dd>
+              <dt>Packages</dt><dd id="ffPackages">--</dd>
+              <dt>Shell</dt><dd id="ffShell">--</dd>
+              <dt>Resolution</dt><dd id="ffRes">--</dd>
+              <dt>DE</dt><dd>Termux</dd>
+              <dt>CPU</dt><dd id="ffCpu">--</dd>
+              <dt>GPU</dt><dd id="ffGpu">--</dd>
+              <dt>Memory</dt><dd id="ffMem">--</dd>
+              <dt>Disk</dt><dd id="ffDisk">--</dd>
+              <dt>Battery</dt><dd id="ffBat">--</dd>
+              <dt>Tailscale</dt><dd id="ffIp">--</dd>
+            </dl>
+            <div class="ff-pal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
       </div>
+      <p class="cap">Live values from <code>/api/stats</code>. Kernel, package count, shell and panel resolution are read on the phone, not typed in.</p>
 
       <h2 id="node"><span class="ico tri">&#9651;</span>Node details</h2>
       <div class="tbl-wrap">

@@ -111,7 +111,7 @@ for text in (
     "Server statistics",
     "File hosting",
     "Activity log",
-    "Retro gallery",
+    "Fastfetch",
     "Node details",
     'name="viewport"',
     "https://github.com/VinceSuck",
@@ -121,7 +121,7 @@ for text in (
 assert "/api/immich" not in home, "Immich route still referenced"
 
 images = sorted(set(re.findall(r'src="(/static/images/[^"]+)"', home)))
-assert len(images) >= 15, f"only {len(images)} images referenced"
+assert len(images) >= 3, f"only {len(images)} images referenced"
 for path in images:
     asset = urllib.request.urlopen(base + path, timeout=8)
     assert asset.headers.get_content_type() == "image/webp", (path, asset.headers)

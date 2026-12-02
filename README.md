@@ -13,7 +13,7 @@ is file hosting, which runs inside the same binary.
 - **No database, no Docker, no Node** — reads `/proc`, `statvfs` and `sysinfo`
 - **Retro portal design** — 960px framed portal with an orange masthead, blue
   Windows-style title bars and nav, orange section headers, boxy sidebar panels,
-  88×31 badges and a 16-image gallery; stacks cleanly on phones.
+  88×31 badges and a live fastfetch terminal panel; stacks cleanly on phones.
 - **Tailscale-only** — loopback and CGNAT/ULA source allowlist enforced in code
 
 ## Features

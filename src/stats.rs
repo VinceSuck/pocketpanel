@@ -9,10 +9,11 @@
 //! * CPU %   -> `/proc/stat` (unavailable on Android 14+), reported as null
 
 use serde::Serialize;
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::fs;
 use std::net::UdpSocket;
 use std::process::Command;
+use std::sync::OnceLock;
 use std::thread;
 
 /// Cumulative CPU jiffies from `/proc/stat`.
@@ -89,6 +90,15 @@ pub struct Stats {
     pub device: String,
     pub android: String,
     pub ip: String,
+    pub user: String,
+    pub kernel: String,
+    pub packages: u64,
+    pub shell: String,
+    pub resolution: String,
+    pub cpu_model: String,
+    pub gpu: String,
+    pub battery_percent: Option<u64>,
+    pub battery_status: String,
     pub temperature_c: Option<f64>,
     pub timestamp: u64,
 }
@@ -250,6 +260,136 @@ fn android_version() -> String {
     }
 }
 
+fn kernel_version() -> String {
+    if let Ok(raw) = fs::read_to_string("/proc/version") {
+        let mut parts = raw.split_whitespace();
+        if let (Some(system), Some(version)) = (parts.next(), parts.nth(1)) {
+            return format!("{system} {version}");
+        }
+    }
+    // Android 14 blocks /proc/version for apps, but uname(2) still works.
+    // SAFETY: uname only writes to the struct we own.
+    let mut info: libc::utsname = unsafe { std::mem::zeroed() };
+    if unsafe { libc::uname(&mut info) } == 0 {
+        // SAFETY: the kernel fills these fixed C strings before returning.
+        let system = unsafe { CStr::from_ptr(info.sysname.as_ptr()) }
+            .to_string_lossy()
+            .into_owned();
+        let release = unsafe { CStr::from_ptr(info.release.as_ptr()) }
+            .to_string_lossy()
+            .into_owned();
+        if !release.is_empty() {
+            return format!("{system} {release}");
+        }
+    }
+    format!("Linux {}", std::env::consts::ARCH)
+}
+
+/// Count installed dpkg packages once; Termux keeps the usual status file.
+fn package_count() -> u64 {
+    static COUNT: OnceLock<u64> = OnceLock::new();
+    *COUNT.get_or_init(|| {
+        let prefix = std::env::var("PREFIX")
+            .unwrap_or_else(|_| "/data/data/com.termux/files/usr".to_string());
+        let path = format!("{prefix}/var/lib/dpkg/status");
+        fs::read_to_string(path)
+            .map(|raw| raw.lines().filter(|line| line.starts_with("Package: ")).count() as u64)
+            .unwrap_or(0)
+    })
+}
+
+fn current_user() -> String {
+    static USER: OnceLock<String> = OnceLock::new();
+    USER.get_or_init(|| {
+        if let Ok(user) = std::env::var("USER") {
+            if !user.is_empty() {
+                return user;
+            }
+        }
+        Command::new("whoami")
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+            .filter(|user| !user.is_empty())
+            .unwrap_or_else(|| "termux".to_string())
+    })
+    .clone()
+}
+
+fn login_shell() -> String {
+    std::env::var("SHELL")
+        .ok()
+        .and_then(|path| path.rsplit('/').next().map(|s| s.to_string()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "bash".to_string())
+}
+
+/// Ask Android's window manager for the panel size, once per process.
+fn screen_resolution() -> String {
+    static RESOLUTION: OnceLock<String> = OnceLock::new();
+    RESOLUTION
+        .get_or_init(|| {
+            for command in ["wm", "/system/bin/wm"] {
+                let Ok(output) = Command::new(command).arg("size").output() else {
+                    continue;
+                };
+                if !output.status.success() {
+                    continue;
+                }
+                let text = String::from_utf8_lossy(&output.stdout);
+                let mut physical = None;
+                for line in text.lines() {
+                    if let Some(size) = line.split("Physical size:").nth(1) {
+                        physical = Some(size.trim().to_string());
+                    }
+                    if let Some(size) = line.split("Override size:").nth(1) {
+                        physical = Some(size.trim().to_string());
+                    }
+                }
+                if let Some(size) = physical.filter(|s| !s.is_empty()) {
+                    return size;
+                }
+            }
+            "unknown".to_string()
+        })
+        .clone()
+}
+
+fn cpu_model() -> String {
+    if let Ok(raw) = fs::read_to_string("/proc/cpuinfo") {
+        for line in raw.lines() {
+            for key in ["Hardware", "model name", "Processor"] {
+                if let Some(value) = line.strip_prefix(&format!("{key}")) {
+                    let value = value.trim_start_matches([' ', ':', '\t']).trim();
+                    if !value.is_empty() {
+                        return value.to_string();
+                    }
+                }
+            }
+        }
+    }
+    getprop("ro.board.platform").unwrap_or_else(|| "unknown".to_string())
+}
+
+fn gpu_name() -> String {
+    for key in ["ro.hardware.vulkan", "ro.hardware.egl", "ro.opengles.version"] {
+        if let Some(value) = getprop(key) {
+            return value;
+        }
+    }
+    "unknown".to_string()
+}
+
+fn battery() -> (Option<u64>, String) {
+    let percent = read_u64_file("/sys/class/power_supply/battery/capacity")
+        .filter(|value| *value <= 100);
+    let status = fs::read_to_string("/sys/class/power_supply/battery/status")
+        .map(|value| value.trim().to_string())
+        .unwrap_or_default();
+    (percent, status)
+}
+
 /// UDP `connect` performs a route lookup without sending a packet, which is
 /// the only address discovery method available to an Android app.
 fn route_ip() -> Option<String> {
@@ -342,6 +482,15 @@ pub fn snapshot(previous: CpuTimes) -> (Stats, CpuTimes) {
         device: device_name(),
         android: android_version(),
         ip: device_ip(),
+        user: current_user(),
+        kernel: kernel_version(),
+        packages: package_count(),
+        shell: login_shell(),
+        resolution: screen_resolution(),
+        cpu_model: cpu_model(),
+        gpu: gpu_name(),
+        battery_percent: battery().0,
+        battery_status: battery().1,
         temperature_c: temperature(),
         timestamp: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

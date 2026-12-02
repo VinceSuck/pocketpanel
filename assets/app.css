@@ -197,11 +197,40 @@ input[type=text]:focus,input[type=file]:focus,select:focus{outline:1px dotted va
 .log .ago{margin-left:auto;color:var(--muted);white-space:nowrap}
 .log a{min-width:0;overflow-wrap:anywhere}
 
-/* ---------- gallery ---------- */
-.tracks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 14px}
-.tracks figure{margin:0;border:1px solid var(--navy);background:#fff}
-.tracks img{width:100%;height:74px;object-fit:cover;display:block;border-bottom:1px solid var(--line)}
-.tracks figcaption{padding:2px 4px;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- fastfetch ---------- */
+.ff{margin:6px 0 6px;border:2px solid var(--navy);background:#04122A;color:#D7E6FA;
+  box-shadow:3px 3px 0 rgba(0,27,64,.25)}
+.ff-bar{display:flex;align-items:center;gap:8px;padding:4px 8px;
+  background:linear-gradient(90deg,var(--navy),var(--blue));border-bottom:1px solid #000}
+.ff-lights{display:flex;gap:4px;flex:none}
+.ff-lights i{display:block;width:8px;height:8px;background:var(--orange);border:1px solid var(--navy)}
+.ff-lights i:nth-child(2){background:var(--yellow)}
+.ff-lights i:nth-child(3){background:#2DBB4E}
+.ff-title{flex:1;min-width:0;color:#fff;font:bold 10px Tahoma,Verdana,sans-serif;letter-spacing:.4px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-btns{flex:none;color:#B9D3F2;font:bold 10px Tahoma,sans-serif;letter-spacing:2px}
+.ff-body{display:flex;align-items:flex-start;gap:22px;padding:12px 14px 10px;
+  background:radial-gradient(ellipse at 18% 0%,#0B2B5C 0%,#04122A 68%)}
+.ff-art{flex:none;margin:0;color:var(--amber);font:13px/1.08 "Lucida Console","Courier New",monospace;
+  text-shadow:0 0 6px rgba(242,138,0,.3)}
+.ff-info{flex:1;min-width:0}
+.ff-user b{display:block;color:var(--amber);font:bold 13px "Lucida Console","Courier New",monospace}
+.ff-user .ff-rule{display:block;margin:1px 0 7px;color:#4E7CB8;
+  font:11px/1 "Lucida Console","Courier New",monospace;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
+.ff-info dl{display:grid;grid-template-columns:100px 1fr;gap:1px 10px;margin:0;
+  font:11px/1.55 "Lucida Console","Courier New",monospace}
+.ff-info dt{color:var(--amber);font-weight:bold;white-space:nowrap}
+.ff-info dd{margin:0;color:#E6F0FC;overflow-wrap:anywhere}
+.ff-pal{display:flex;gap:3px;margin-top:9px}
+.ff-pal i{display:block;width:15px;height:9px;border:1px solid rgba(255,255,255,.35)}
+.ff-pal i:nth-child(1){background:#001B40}
+.ff-pal i:nth-child(2){background:#0645A8}
+.ff-pal i:nth-child(3){background:#3A86D8}
+.ff-pal i:nth-child(4){background:#2DBB4E}
+.ff-pal i:nth-child(5){background:#FFD27A}
+.ff-pal i:nth-child(6){background:#F28A00}
+.ff-pal i:nth-child(7){background:#D64545}
+.ff-pal i:nth-child(8){background:#F5F7FA}
 
 /* ---------- 88x31 badges ---------- */
 .btns{display:flex;flex-wrap:wrap;gap:6px 7px;justify-content:center;padding:14px 8px;
@@ -253,8 +282,9 @@ input[type=text]:focus,input[type=file]:focus,select:focus{outline:1px dotted va
   .np{width:100%}
   .np .np-body{height:190px}
   .statgrid{grid-template-columns:1fr 1fr}
-  .tracks{grid-template-columns:repeat(3,1fr)}
-  .tracks img{height:64px}
+  .ff-body{flex-direction:column;gap:10px;padding:10px}
+  .ff-art{font-size:12px;line-height:1.05}
+  .ff-info dl{font-size:10.5px;grid-template-columns:92px 1fr}
   .log li{flex-wrap:wrap;gap:2px 8px}
   .log .ago{width:100%;margin:0}
   .file-form{flex-direction:column;align-items:stretch}
@@ -266,7 +296,7 @@ input[type=text]:focus,input[type=file]:focus,select:focus{outline:1px dotted va
   .statbox .val{font-size:17px}
 }
 @media (max-width:420px){
-  .tracks{grid-template-columns:repeat(2,1fr)}
+  .ff-art{display:none}
   .side{gap:0 8px;padding:8px}
   .box h4{font-size:10px}
   .box a,.box .row{font-size:10.5px}
