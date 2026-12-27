@@ -1,25 +1,38 @@
 #!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+
+cd "$HOME/server"
 
 termux-wake-lock 2>/dev/null || true
 pgrep -x sshd >/dev/null || sshd
 
-pkill -f '[p]ython -m http.server 8080' 2>/dev/null || true
-
-if ! pgrep -f '[p]ocketpanel$' >/dev/null; then
-    cd "$HOME/server" || exit 1
-    nohup "$HOME/server/pocketpanel" >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+# Stop only PocketPanel (do not broad pkill python).
+if [ -f "$HOME/server/pocketpanel.pid" ]; then
+  old_pid="$(cat "$HOME/server/pocketpanel.pid" 2>/dev/null || true)"
+  if [ -n "${old_pid:-}" ] && kill -0 "$old_pid" 2>/dev/null; then
+    kill "$old_pid" 2>/dev/null || true
     sleep 1
+  fi
+  rm -f "$HOME/server/pocketpanel.pid"
 fi
 
-if pgrep -f '[p]ocketpanel$' >/dev/null; then
-    echo "PocketPanel is online!"
-    if [ -n "${POCKETPANEL_PUBLIC_HOST:-}" ]; then
-        echo "http://${POCKETPANEL_PUBLIC_HOST}:8080"
-    else
-        echo "Open http://<device-ip>:8080 over Tailscale."
-        echo "Set POCKETPANEL_PUBLIC_HOST to print the full URL."
-    fi
+# Fallback: only kill a matching PocketPanel app.py process.
+pkill -f "python.*$HOME/server/app.py" 2>/dev/null || pkill -f "python3.*$HOME/server/app.py" 2>/dev/null || true
+
+PYTHON_BIN="${PYTHON_BIN:-python}"
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN=python3
+nohup "$PYTHON_BIN" "$HOME/server/app.py" >> "$HOME/server/pocketpanel.log" 2>&1 < /dev/null &
+echo $! > "$HOME/server/pocketpanel.pid"
+sleep 1
+
+if kill -0 "$(cat "$HOME/server/pocketpanel.pid")" 2>/dev/null; then
+  echo "PocketPanel is online."
+  if [ -n "${POCKETPANEL_PUBLIC_HOST:-}" ]; then
+    echo "http://${POCKETPANEL_PUBLIC_HOST}:${POCKETPANEL_PORT:-8080}"
+  else
+    echo "Open http://<tailscale-ip>:${POCKETPANEL_PORT:-8080}"
+  fi
 else
-    echo "PocketPanel failed to start. See ~/server/pocketpanel.log" >&2
-    exit 1
+  echo "PocketPanel failed to start. See ~/server/pocketpanel.log" >&2
+  exit 1
 fi

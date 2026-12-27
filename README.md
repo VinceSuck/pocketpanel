@@ -1,181 +1,126 @@
 # PocketPanel
 
-PocketPanel is a small, private control center for an Android phone running
-[Termux](https://termux.dev/). It serves live system telemetry and a private
-file drop for devices on the same [Tailscale](https://tailscale.com/) network,
-wrapped in a classic Windows-era / early-2000s web portal.
+PocketPanel is a small personal homepage served from a **Redmi Note 10 5G** running **Termux**. It shows two things only:
 
-Version 2 is a complete Rust rewrite of the original Flask dashboard. Pastebin
-(MicroBin), Glance and Immich are not part of the stack: the only extra service
-is file hosting, which runs inside the same binary.
+1. **Your public GitHub repositories** (`VinceSuck`).
+2. **Live stats** from the phone hosting the page (CPU, RAM, storage, battery, temperature, uptime, hostname, Android version, kernel, arch).
 
-- **Rust service** — `axum` + `tokio`, one static ARM64 binary (~900 KB)
-- **No database, no Docker, no Node** — reads `/proc`, `statvfs` and `sysinfo`
-- **Retro portal design** — 960px framed portal with an orange masthead, blue
-  Windows-style title bars and nav, orange section headers, boxy sidebar panels,
-  88×31 badges and a live fastfetch terminal panel; stacks cleanly on phones.
-- **Tailscale-only** — loopback and CGNAT/ULA source allowlist enforced in code
+The design is a clean, minimalist Apple-inspired look (iOS 6/7 era, 2013–2015): white background, hairline separators, restrained blue accents, simple table rows, usage bars, and careful typography. No glass, no neon, no retro skeuomorphism.
 
-## Features
-
-- **Live host stats** — load average, memory, storage, uptime, CPU cores and
-  frequency, temperature, device model, Android version and Tailscale address,
-  refreshed every 10 seconds while the tab is visible.
-- **Fastfetch panel** — runs the phone's own `fastfetch --pipe` and renders its
-  rows (OS, kernel, display, CPU, GPU, swap, disks, IPs, battery, locale) with a
-  30-second cache, so the site mirrors the terminal output without the load.
-- **File hosting** — upload, list, download and delete files from any device on
-  the tailnet. Files are stored on the host, collisions get a numeric suffix
-  (`name-1.ext`), and the default limit is 512 MiB.
-- **Classic portal design** — blue gradient title bars, orange section headers,
-  square bordered panels, Tahoma/Verdana/Georgia typography and underlined
-  links.
-- **Honest metrics on Android** — where Android 14 blocks `/proc/stat`, the API
-  returns `cpu_percent: null` instead of inventing a number, and the UI shows
-  kernel load average instead of fake CPU usage.
-
-## Architecture
-
-```text
-Browser (Tailscale device)
-        |
-        v
-PocketPanel (Rust/axum, 0.0.0.0:8080)
-  |-- /                    dashboard UI
-  |-- /assets/*            embedded CSS/JS
-  |-- /static/images/*     local WebP photos
-  |-- /api/stats           JSON telemetry
-  |-- /api/health          service health
-  `-- /api/files, /files/download/*, /api/files/upload, /api/files/delete
-```
-
-File hosting runs in-process; there is no separate server to supervise.
-
-## Requirements
-
-To run:
-
-- Linux, or Android with Termux (ARM64)
-- Tailscale on the host and on client devices
-
-To build:
-
-- Rust 1.75+ (stable)
-- `rustup target add aarch64-unknown-linux-musl` for phone builds
-
-The release binary is statically linked against musl, so it runs on Termux
-without extra libraries.
-
-## Installation
-
-```sh
-git clone https://github.com/VinceSuck/pocketpanel.git
-cd pocketpanel
-cargo build --release
-```
-
-For the phone:
-
-```sh
-rustup target add aarch64-unknown-linux-musl
-LLD="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
-CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$LLD" \
-  cargo build --release --target aarch64-unknown-linux-musl
-```
-
-`rust-lld` ships with the Rust toolchain, so no cross-compiler or Docker is
-needed.
-
-## Running
-
-```sh
-./target/release/pocketpanel
-```
-
-The service listens on `0.0.0.0:8080` and rejects any request whose source
-address is not loopback, `100.64.0.0/10` or the Tailscale ULA prefix
-`fd7a:115c:a1e0::/48`.
-
-```text
-http://<tailscale-host>:8080
-```
-
-Do **not** publish port 8080 to the internet.
-
-## Configuration
-
-Set environment variables directly, or put `KEY=VALUE` lines in
-`~/server/pocketpanel.env`, which the binary loads at startup without
-overwriting existing variables.
-
-| Variable | Purpose | Default |
-|---|---|---|
-| `POCKETPANEL_PORT` | Listen port | `8080` |
-| `POCKETPANEL_BIND` | Listen address | `0.0.0.0` |
-| `POCKETPANEL_STATIC_DIR` | Directory containing `images/` | `static` |
-| `POCKETPANEL_FILES_DIR` | Upload directory | `~/server/files` |
-| `POCKETPANEL_FILES_MAX_BYTES` | Maximum upload size | `536870912` (512 MiB) |
-| `POCKETPANEL_ALLOW_ALL` | `1` disables the allowlist (local testing only) | `0` |
-| `POCKET_SSH_HOST` | SSH target used by `scripts/deploy` | `pocket` |
-
-## API
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/stats` | Host telemetry as JSON |
-| `GET /api/health` | Service status, version and process uptime |
-| `GET /api/files` | `{ok, files: [{name, size, mtime, url}], max_bytes}` |
-| `POST /api/files/upload` | Multipart upload, field name `file` |
-| `GET /files/download/<name>` | Download a stored file |
-| `POST /api/files/delete` | JSON body `{"name": "file.txt"}` |
-
-`cpu_percent` is `null` on Android hosts where `/proc/stat` is restricted.
-`fastfetch` is a list of plain-text rows captured from the host's own
-`fastfetch --pipe`; the list is empty and the UI falls back to `stats` fields
-when fastfetch is not installed.
-
-## Deploying to a Termux host
-
-The deploy script cross-compiles the static binary, backs up the current
-production files, stops the old service, swaps the binary, starts it, verifies
-hashes and runs HTTP/remote smoke tests, including a file upload round trip.
-
-```sh
-POCKET_SSH_HOST=your-host ./scripts/deploy
-```
-
-It assumes an SSH host alias in `~/.ssh/config`. It does not stop SSH or install
-packages.
+---
 
 ## Project layout
 
 ```text
 .
-├── Cargo.toml
-├── src/
-│   ├── main.rs        # router, allowlist, static assets, APIs
-│   ├── stats.rs       # /proc, statvfs, sysinfo, getprop, route lookup
-│   └── files.rs       # upload/list/download/delete
-├── assets/            # embedded index.html, app.css, app.js
-├── scripts/           # deploy and Termux service helpers
-└── static/images/     # local WebP photos + ASSETS.md attribution
+├── app.py               # Flask backend: static serving + /api/stats, /api/github, /api/health
+├── requirements.txt     # only Flask
+├── README.md
+├── .gitignore
+├── static/
+│   ├── index.html       # main page (header, intro, GitHub list, device panel)
+│   ├── style.css        # Apple-like minimalist styling
+│   ├── app.js           # vanilla JS: data fetching, rendering, auto-refresh
+│   └── icons/
+│       └── favicon.svg
+└── scripts/
+    ├── startserver      # Termux start script (wake lock, sshd, python app.py)
+    ├── serverstop       # stops only PocketPanel (leaves SSH and wake lock)
+    └── deploy           # Artix→Redmi deploy helper (backup, copy, restart, verify)
 ```
 
-## Image credits
+---
 
-Photos under `static/images/` are from Wikimedia Commons and are used under
-their respective licenses. See [`static/images/ASSETS.md`](static/images/ASSETS.md)
-for source links, authors and license details.
+## Quick start (local, desktop)
 
-## Security notes
+```bash
+# create a venv and install the single dependency
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
-- Access is restricted to loopback and Tailscale sources in application code.
-- No secrets, tokens or private keys are stored in this repository.
-- Uploaded files are served as attachments, never rendered inline.
-- Keep the service behind Tailscale; do not port-forward it.
-- Treat uploaded files as untrusted and back up anything important.
+# allow all IPs for local testing only
+POCKETPANEL_ALLOW_ALL=1 python app.py
+```
 
-## Links
+Open `http://127.0.0.1:8080`.
 
-- GitHub: [VinceSuck](https://github.com/VinceSuck)
-- TikTok: [@ihardly_knower](https://www.tiktok.com/@ihardly_knower)
+Without `POCKETPANEL_ALLOW_ALL=1` the app only serves loopback and Tailscale‑routed IPs, so it stays private.
+
+---
+
+## Run on the phone (Redmi / Termux)
+
+1. Copy the project to `~/server` (e.g. via `scp -r` or the `scripts/deploy` from the Artix machine).
+2. Install the dependency **once** on the phone:
+
+   ```bash
+   cd ~/server
+   pip install --user -r requirements.txt
+   ```
+
+3. Start:
+
+   ```bash
+   cd ~/server
+   ./scripts/startserver
+   ```
+
+   It sets a wake lock, starts `sshd` if needed, and launches the Flask app with `python app.py`.
+
+4. Stop (only PocketPanel):
+
+   ```bash
+   ./scripts/serverstop
+   ```
+
+Logs: `~/server/pocketpanel.log`.
+
+### Environment variables (optional)
+
+- `POCKETPANEL_BIND` – bind address (default `0.0.0.0`)
+- `POCKETPANEL_PORT` – port (default `8080`)
+- `POCKETPANEL_ALLOW_ALL=1` – allow any IP (local testing only)
+- `POCKETPANEL_GITHUB_TTL` – GitHub cache TTL in seconds (default `600`)
+- `POCKETPANEL_PUBLIC_HOST` – host to print in the start script
+
+---
+
+## API
+
+| Endpoint | Description |
+|----------|-------------|
+| `/` | index page (static HTML/CSS/JS) |
+| `/api/stats` | live phone stats (CPU %, load, RAM, storage, battery, temp, uptime, hostname, Android version, kernel, arch) |
+| `/api/github` | public repos for `VinceSuck` (cached, `?refresh=1` to force) |
+| `/api/health` | simple health JSON |
+
+All responses are JSON except the static page. Stats/GitHub responses degrade gracefully: missing values are omitted or shown as `N/A` in the UI.
+
+---
+
+## Deploying (Artix → Redmi)
+
+From the project root on your dev machine:
+
+```bash
+./scripts/deploy
+```
+
+It:
+
+- backs up the current files on the phone (`~/server/backups/pocketpanel-YYYYMMDD-HHMMSS`)
+- copies `app.py`, `requirements.txt`, `README.md`, `static/`, `scripts/`
+- restarts only PocketPanel (via the phone’s `serverstop` / `startserver`)
+- verifies the three API endpoints over localhost on the phone
+
+It does **not** install packages, change networking, or touch SSH/wake lock.
+
+---
+
+## Notes
+
+- Only public repos are fetched; no credentials are used (unauthenticated GitHub API).
+- Stats are read from `/proc`, `/sys`, `platform` etc. — no faked data.
+- Frontend is plain HTML/CSS/JS; backend is Flask.
+- Do not commit secrets, generated files, or `.venv/`.

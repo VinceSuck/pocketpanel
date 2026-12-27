@@ -1,7 +1,19 @@
 #!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
 
 echo "Stopping PocketPanel..."
-pkill -f '[p]ocketpanel$' 2>/dev/null || true
+
+if [ -f "$HOME/server/pocketpanel.pid" ]; then
+  pid="$(cat "$HOME/server/pocketpanel.pid" 2>/dev/null || true)"
+  if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    sleep 1
+  fi
+  rm -f "$HOME/server/pocketpanel.pid"
+fi
+
+pkill -f "python.*$HOME/server/app.py" 2>/dev/null || true
+pkill -f "python3.*$HOME/server/app.py" 2>/dev/null || true
 
 echo "PocketPanel stopped."
 echo "SSH and wake lock left running."

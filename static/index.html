@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="PocketPanel — a small personal homepage, hosted on a phone. GitHub projects and live device stats.">
+  <title>PocketPanel</title>
+  <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="wordmark" href="/">PocketPanel</a>
+      <nav class="header-nav">
+        <a href="#projects">Projects</a>
+        <a href="#device">Device</a>
+        <a href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <span class="status" id="status">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-label" id="statusText">connecting</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <section class="intro">
+      <h1 class="intro-title">Hosted on a phone.</h1>
+      <p class="intro-sub">
+        This is my little corner of the web, served from a
+        <strong>Redmi Note 10 5G</strong> running Termux in my pocket.
+        It shows my public GitHub projects and a few live stats from the phone itself.
+      </p>
+    </section>
+
+    <section class="section" id="projects">
+      <div class="section-head">
+        <h2 class="section-title">My Projects</h2>
+        <a class="profile-link" href="https://github.com/VinceSuck" target="_blank" rel="noopener noreferrer">
+          View profile on GitHub
+        </a>
+      </div>
+
+      <div class="table" id="repoList" aria-live="polite">
+        <div class="table-row placeholder" id="repoPlaceholder">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Loading repositories…</span>
+        </div>
+      </div>
+
+      <p class="section-foot" id="repoFoot"></p>
+    </section>
+
+    <section class="section" id="device">
+      <div class="section-head">
+        <h2 class="section-title">Device</h2>
+        <button class="refresh" id="refreshBtn" type="button">Refresh</button>
+      </div>
+
+      <div class="usage-group">
+        <div class="usage-row">
+          <div class="usage-label">
+            <span>Memory</span>
+            <span class="usage-detail" id="memDetail">—</span>
+          </div>
+          <div class="usage-value" id="memValue">N/A</div>
+        </div>
+        <div class="bar"><div class="bar-fill" id="memBar"></div></div>
+
+        <div class="usage-row">
+          <div class="usage-label">
+            <span>Storage</span>
+            <span class="usage-detail" id="diskDetail">—</span>
+          </div>
+          <div class="usage-value" id="diskValue">N/A</div>
+        </div>
+        <div class="bar"><div class="bar-fill" id="diskBar"></div></div>
+
+        <div class="usage-row">
+          <div class="usage-label">
+            <span>Battery</span>
+            <span class="usage-detail" id="batteryDetail">—</span>
+          </div>
+          <div class="usage-value" id="batteryValue">N/A</div>
+        </div>
+        <div class="bar"><div class="bar-fill" id="batteryBar"></div></div>
+      </div>
+
+      <div class="table stats" id="statsTable">
+        <div class="table-row pair">
+          <span class="pair-label">Hostname</span>
+          <span class="pair-value" id="infoHostname">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Model</span>
+          <span class="pair-value" id="infoModel">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Android</span>
+          <span class="pair-value" id="infoAndroid">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Kernel</span>
+          <span class="pair-value" id="infoKernel">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Architecture</span>
+          <span class="pair-value" id="infoArch">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">CPU</span>
+          <span class="pair-value" id="infoCpu">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Load average</span>
+          <span class="pair-value" id="infoLoad">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Temperature</span>
+          <span class="pair-value" id="infoTemp">—</span>
+        </div>
+        <div class="table-row pair">
+          <span class="pair-label">Uptime</span>
+          <span class="pair-value" id="infoUptime">—</span>
+        </div>
+      </div>
+
+      <p class="section-foot">
+        Updated <span id="statsUpdated">never</span>. Auto-refreshes every 10 seconds.
+      </p>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>PocketPanel &middot; running on a Redmi Note 10 5G with Termux</p>
+    <p class="fine">Copyright &copy; 2026 Vince. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

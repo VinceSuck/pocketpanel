@@ -1,4 +1,4 @@
-# Secrets and credentials
+# Secrets / env
 .env
 .env.*
 *.env
@@ -13,22 +13,22 @@ id_ed25519*
 known_hosts
 *.token
 
-# Rust
-/target/
-**/*.rs.bk
-
-# Python (legacy tooling)
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
+*.pyd
 .venv/
 venv/
 env/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
+dist/
+build/
 
-# Logs and temporary files
+# Logs / temp
 *.log
 *.tmp
 *.temp
@@ -36,12 +36,11 @@ env/
 *~
 .DS_Store
 
-# Local runtime data, backups and user uploads
+# Local runtime / backups
 backups/
 *.bak
 *.bak.*
 *.backup
-files/
 data/
 titles.json
 *.sqlite
@@ -49,7 +48,5 @@ titles.json
 *.db
 *.db-journal
 
-# Build artifacts and caches
-dist/
-build/
-*.egg-info/
+# Rust leftovers (if any local build artifacts remain)
+target/
