@@ -2,16 +2,16 @@
 set -euo pipefail
 
 # Artix-side deploy helper for PocketPanel (Redmi/Termux over SSH/Tailscale).
-# - No package installs
-# - No networking changes
-# - No SSH/wake-lock stop
-# - Backs up existing production files before overwrite
-# - Restarts only PocketPanel
+# - Backs up existing production files on the phone
+# - Copies new app.py, requirements.txt, README.md, static/ and scripts/
+# - Restarts only PocketPanel (does NOT reboot the phone or stop SSH/wake lock)
+# - Verifies the three API endpoints over localhost on the phone
 
 HOST="${POCKET_SSH_HOST:-pocket}"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# ---- prerequisite checks ---------------------------------------------------
 for command in ssh scp; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Missing required command: $command" >&2
@@ -39,24 +39,24 @@ done
 echo "Checking SSH connectivity to $HOST..."
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "echo ok >/dev/null"
 
+# ---- backup current production ---------------------------------------------
 STAMP="$(date +%Y%m%d-%H%M%S)"
 echo "Backing up remote ~/server files to ~/server/backups/pocketpanel-$STAMP ..."
 ssh -T "$HOST" "STAMP='$STAMP' bash -s" <<'REMOTE'
 set -euo pipefail
 DEST="$HOME/server/backups/pocketpanel-$STAMP"
 mkdir -p "$DEST"
+# back up anything that exists so we can roll back if needed
 for p in \
   "$HOME/server/app.py" \
   "$HOME/server/requirements.txt" \
   "$HOME/server/README.md" \
   "$HOME/server/static" \
   "$HOME/server/scripts" \
-  "$HOME/server/dashboard.py" \
   "$HOME/server/pocketpanel" \
   "$HOME/server/pocketpanel.env" \
-  "$HOME/server/glance" \
-  "$HOME/server/startserver" \
-  "$HOME/server/serverstop"
+  "$HOME/server/dashboard.py" \
+  "$HOME/server/glance"
 do
   if [ -e "$p" ]; then
     cp -a "$p" "$DEST/"
@@ -65,25 +65,27 @@ done
 echo "$DEST"
 REMOTE
 
+# ---- copy new files --------------------------------------------------------
 echo "Copying files to $HOST:~/server/ ..."
 scp -q "$ROOT/app.py" "$ROOT/requirements.txt" "$ROOT/README.md" "$HOST:~/server/"
 
-# Replace static/scripts cleanly but keep backups already made.
+# replace static and scripts trees cleanly
 ssh -T "$HOST" "bash -s" <<'REMOTE'
 set -euo pipefail
 mkdir -p "$HOME/server/static" "$HOME/server/scripts"
 find "$HOME/server/static" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-find "$HOME/server/scripts" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+find "$HOME/server/scripts"   -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 REMOTE
 
 scp -q -r "$ROOT/static/." "$HOST:~/server/static/"
-scp -q -r "$ROOT/scripts/." "$HOST:~/server/scripts/"
+scp -q -r "$ROOT/scripts/."  "$HOST:~/server/scripts/"
 
 ssh -T "$HOST" "bash -s" <<'REMOTE'
 set -euo pipefail
 chmod +x "$HOME/server/scripts/startserver" "$HOME/server/scripts/serverstop" "$HOME/server/scripts/deploy" || true
 REMOTE
 
+# ---- restart PocketPanel only ----------------------------------------------
 echo "Restarting only PocketPanel on $HOST ..."
 ssh -T "$HOST" "bash -s" <<'REMOTE'
 set -euo pipefail
@@ -94,7 +96,8 @@ fi
 bash ./scripts/startserver
 REMOTE
 
-echo "Verifying local HTTP response on phone..."
+# ---- verify API endpoints on the phone -------------------------------------
+echo "Verifying API endpoints on phone ..."
 ssh -T "$HOST" "bash -s" <<'REMOTE'
 set -euo pipefail
 PYBIN="$(command -v python3 || command -v python || true)"
@@ -117,3 +120,4 @@ REMOTE
 
 echo "Deploy complete."
 echo "Backup on phone: ~/server/backups/pocketpanel-$STAMP"
+echo "PocketPanel restarted — SSH and wake lock are untouched."
